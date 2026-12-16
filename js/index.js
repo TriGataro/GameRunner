@@ -652,7 +652,11 @@
     const syncRotationLayout = () => {
       AppState.virtualInput.down = false;
       if (gameInstance && gameInstance.scale) {
-        gameInstance.scale.refresh();
+        window.requestAnimationFrame(() => {
+          if (gameInstance && gameInstance.scale) {
+            gameInstance.scale.refresh();
+          }
+        });
       }
     };
 
@@ -723,12 +727,9 @@
         .text(
           width / 2,
           306,
-          '▲ Toma las RAMPAS ASCENDENTES para subir a pasarelas aéreas.
-' +
-          '▼ Toma las RAMPAS DESCENDENTES para entrar al túnel subterráneo.
-' +
-          '🌍 Cada nivel cambia el escenario, colores y velocidad.
-' +
+          '▲ Toma las RAMPAS ASCENDENTES para subir a pasarelas aéreas.\n' +
+          '▼ Toma las RAMPAS DESCENDENTES para entrar al túnel subterráneo.\n' +
+          '🌍 Cada nivel cambia el escenario, colores y velocidad.\n' +
           '🛡️ Recoge Monedas, Escudos, Imanes y Cristales X2.',
           {
             fontFamily: 'system-ui, -apple-system, sans-serif',
@@ -1970,9 +1971,16 @@
         backgroundColor: '#060b16',
         scale: {
           mode: Phaser.Scale.FIT,
-          autoCenter: Phaser.Scale.CENTER_BOTH
+          autoCenter: Phaser.Scale.CENTER_BOTH,
+          width: GAME_CONFIG.WIDTH,
+          height: GAME_CONFIG.HEIGHT
         },
         scene: [MenuScene, RunnerScene]
+      });
+      window.requestAnimationFrame(() => {
+        if (gameInstance && gameInstance.scale) {
+          gameInstance.scale.refresh();
+        }
       });
       focusGameStage();
       return true;
