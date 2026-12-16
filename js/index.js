@@ -77,10 +77,6 @@
   }
 
   function updateHudDisplays(stateLabel) {
-    if (DOM.levelDisplay) {
-      const lvlStr = String(AppState.level).padStart(2, '0');
-      DOM.levelDisplay.textContent = `${lvlStr} · ${AppState.currentZone}`;
-    }
     if (DOM.scoreDisplay) {
       DOM.scoreDisplay.textContent = String(Math.floor(AppState.score)).padStart(5, '0');
     }

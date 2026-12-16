@@ -74,7 +74,6 @@
 
   const DOM = {
     phaserContainer: document.getElementById('phaser-game'),
-    levelDisplay: document.getElementById('levelDisplay'),
     scoreDisplay: document.getElementById('scoreDisplay'),
     coinsDisplay: document.getElementById('coinsDisplay'),
     livesDisplay: document.getElementById('livesDisplay'),
