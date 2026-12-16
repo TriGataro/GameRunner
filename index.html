@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="Neon Runner: videojuego Endless Runner en Phaser 3 creado por Trigataro con rampas a niveles superiores y subterráneos, fondos dinámicos por nivel y controles táctiles." />
-  <meta name="keywords" content="Endless Runner, Phaser 3, juego web, Trigataro, HTML5, arcade, rampas, subterráneo" />
+  <meta name="description" content="Neon Runner: videojuego Endless Runner en Phaser 4 creado por Trigataro con rampas a niveles superiores y subterráneos, fondos dinámicos por nivel y controles táctiles." />
+  <meta name="keywords" content="Endless Runner, Phaser 4, juego web, Trigataro, HTML5, arcade, rampas, subterráneo" />
   <meta name="author" content="Trigataro" />
   <meta name="theme-color" content="#070b14" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -15,7 +15,7 @@
   <meta property="og:title" content="Neon Runner — Endless Runner | Trigataro" />
   <meta property="og:description" content="Sube por rampas aéreas, desciende a túneles subterráneos y supera niveles con fondos dinámicos en este Endless Runner." />
   <meta property="og:image" content="https://trigataro.github.io/PersonalProyects/img/logo.png" />
-  <meta property="og:url" content="https://trigataro.github.io/PersonalProyects/" />
+  <meta property="og:url" content="https://trigataro.github.io/GameRunner/" />
   <meta property="og:type" content="website" />
 
   <title>Neon Runner — Endless Runner | Trigataro</title>
@@ -111,14 +111,8 @@
         <div id="toastMessage" class="toast-banner" role="status" aria-live="polite"></div>
       </div>
 
-      <!-- Barra de botones táctiles debajo de la pantalla del juego (sin superponer el canvas) -->
-      <div id="touchActionBar" class="touch-action-bar" aria-label="Botones táctiles de movimiento">
-        <button id="vBtnLeft" type="button" class="virtual-action-btn move-btn" aria-label="Mover izquierda">
-          ◀ <span>IZQ</span>
-        </button>
-        <button id="vBtnRight" type="button" class="virtual-action-btn move-btn" aria-label="Mover derecha">
-          <span>DER</span> ▶
-        </button>
+      <!-- Barra de botones táctiles debajo de la pantalla del juego (sin izquierda/derecha ni superposición) -->
+      <div id="touchActionBar" class="touch-action-bar" aria-label="Botones táctiles de acción">
         <button id="vBtnJump" type="button" class="virtual-action-btn jump-btn" aria-label="Saltar o subir">
           ▲ <span>SALTAR</span>
         </button>
@@ -133,8 +127,7 @@
       <div class="instructions-grid">
         <div>
           <strong>Controles:</strong> <kbd>W</kbd>/<kbd>↑</kbd>/<kbd>Espacio</kbd> Saltar (Doble salto) ·
-          <kbd>S</kbd>/<kbd>↓</kbd> Deslizar / Bajar rampa · <kbd>A</kbd>/<kbd>D</kbd> o <kbd>←</kbd>/<kbd>→</kbd> Mover ·
-          <kbd>P</kbd> Pausar · <kbd>M</kbd> Silenciar.
+          <kbd>S</kbd>/<kbd>↓</kbd> Deslizar / Bajar rampa · <kbd>P</kbd> Pausar · <kbd>M</kbd> Silenciar.
         </div>
         <div>
           <strong>Rutas y Niveles:</strong> Usa las <strong>Rampas Ascendentes (▲)</strong> para subir al nivel elevado, las <strong>Rampas Descendentes (▼)</strong> para bajar al subterráneo y supera cada umbral de puntos para cambiar el mundo.
@@ -158,13 +151,13 @@
     </footer>
   </div>
 
-  <!-- Carga de Phaser 3 con respaldo automático y diagnóstico en pantalla -->
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.88.2/dist/phaser.min.js"></script>
+  <!-- Carga de Phaser 4 con respaldo automático y diagnóstico en pantalla -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js"></script>
   <script>
     if (typeof window.Phaser === 'undefined') {
-      var fallbackScript = document.createElement('script');
-      fallbackScript.src = 'https://unpkg.com/phaser@3.88.2/dist/phaser.min.js';
-      document.head.appendChild(fallbackScript);
+      var fallbackPhaser4 = document.createElement('script');
+      fallbackPhaser4.src = 'https://cdnjs.cloudflare.com/ajax/libs/phaser/4.3.0/phaser.min.js';
+      document.head.appendChild(fallbackPhaser4);
     }
   </script>
   <script src="js/index.js"></script>

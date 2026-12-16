@@ -1,10 +1,10 @@
 /**
  * ============================================================================
- * NEON RUNNER — ENDLESS RUNNER EN PHASER 3
- * Autor: Trigataro (https://trigataro.github.io/PersonalProyects/)
+ * NEON RUNNER — ENDLESS RUNNER EN PHASER 4
+ * Autor: Trigataro (https://trigataro.github.io/GameRunner/)
  * Características:
- *  - Escenario ampliado y responsive con rotación libre en celulares y tablets.
- *  - Botones táctiles externos sin superponer la pantalla del juego (sin joystick).
+ *  - Motor Phaser 4 con escalado fluido y rotación libre en celulares y tablets.
+ *  - Botones táctiles externos (Saltar y Bajar) sin superponer la pantalla.
  *  - Sonidos sintetizados mejorados con capas armónicas, sub-bajo y ruido filtrado.
  *  - Tres alturas de recorrido: Nivel Superior (elevado), Calle y Subterráneo.
  *  - Rampas ascendentes para subir al nivel superior y rampas descendentes
@@ -20,9 +20,9 @@
   // 1. CONSTANTES DE CONFIGURACIÓN, NIVELES Y ALMACENAMIENTO
   // ==========================================================================
   const STORAGE_KEYS = {
-    HIGH_SCORE: 'trigataro_neon_runner_highscore_v2',
-    THEME: 'trigataro_neon_runner_theme_v2',
-    SOUND: 'trigataro_neon_runner_sound_v2'
+    HIGH_SCORE: 'trigataro_neon_runner_highscore_p4',
+    THEME: 'trigataro_neon_runner_theme_p4',
+    SOUND: 'trigataro_neon_runner_sound_p4'
   };
 
   // Coordenadas verticales de los 3 planos de juego
@@ -129,16 +129,11 @@
     gamepadConnected: false,
     gamepadName: '',
     keyboardInput: {
-      left: false,
-      right: false,
       up: false,
       down: false,
       jumpPressed: false
     },
     virtualInput: {
-      left: false,
-      right: false,
-      up: false,
       down: false,
       jumpPressed: false
     }
@@ -160,8 +155,6 @@
     restartBtn: document.getElementById('restartBtn'),
     brandLogoLink: document.getElementById('brandLogoLink'),
     toastMessage: document.getElementById('toastMessage'),
-    vBtnLeft: document.getElementById('vBtnLeft'),
-    vBtnRight: document.getElementById('vBtnRight'),
     vBtnJump: document.getElementById('vBtnJump'),
     vBtnSlide: document.getElementById('vBtnSlide')
   };
@@ -275,7 +268,6 @@
       unlock() {
         ensureContext();
       },
-      // Impulso de salto nítido con golpe grave inicial + barrido armónico
       jump(isDouble = false) {
         if (isDouble) {
           playTone(170, 95, 0.08, 'sine', 0.14, 0, 500);
@@ -315,13 +307,11 @@
         playTone(440, 880, 0.12, 'triangle', 0.14, 0.08);
         playTone(660, 1320, 0.2, 'sine', 0.14, 0.16);
       },
-      // Ruptura de escudo con chasquido metálico y descarga
       shieldBreak() {
         playFilteredNoise(0.24, 2600, 380, 0.2, 0, 1.6);
         playTone(640, 150, 0.24, 'sawtooth', 0.14, 0, 1700);
         playTone(320, 85, 0.28, 'triangle', 0.15, 0.03, 900);
       },
-      // Colisión contundente con golpe sub-grave, crujido y caída armónica
       crash() {
         playTone(135, 34, 0.36, 'sine', 0.26, 0, 320);
         playFilteredNoise(0.32, 1600, 160, 0.24, 0, 1.2);
@@ -464,13 +454,9 @@
     const gameControlCodes = new Set([
       'ArrowUp',
       'ArrowDown',
-      'ArrowLeft',
-      'ArrowRight',
       'Space',
       'KeyW',
-      'KeyA',
-      'KeyS',
-      'KeyD'
+      'KeyS'
     ]);
 
     window.addEventListener(
@@ -485,12 +471,6 @@
           e.preventDefault();
         }
 
-        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-          AppState.keyboardInput.left = true;
-        }
-        if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-          AppState.keyboardInput.right = true;
-        }
         if (e.code === 'ArrowDown' || e.code === 'KeyS') {
           AppState.keyboardInput.down = true;
         }
@@ -527,12 +507,6 @@
     );
 
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-        AppState.keyboardInput.left = false;
-      }
-      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-        AppState.keyboardInput.right = false;
-      }
       if (e.code === 'ArrowDown' || e.code === 'KeyS') {
         AppState.keyboardInput.down = false;
       }
@@ -542,12 +516,8 @@
     });
 
     window.addEventListener('blur', () => {
-      AppState.keyboardInput.left = false;
-      AppState.keyboardInput.right = false;
       AppState.keyboardInput.up = false;
       AppState.keyboardInput.down = false;
-      AppState.virtualInput.left = false;
-      AppState.virtualInput.right = false;
       AppState.virtualInput.down = false;
     });
   }
@@ -581,7 +551,7 @@
       const shareData = {
         title: 'Neon Runner — Trigataro',
         text: `¡Superé el nivel ${AppState.level} con ${Math.floor(AppState.score)} pts en Neon Runner!`,
-        url: window.location.href
+        url: 'https://trigataro.github.io/GameRunner/'
       };
 
       if (navigator.share) {
@@ -598,7 +568,7 @@
         await navigator.clipboard.writeText(fallbackText);
         showToast('Enlace y puntuación copiados al portapapeles.');
       } catch (_) {
-        showToast(`Comparte este enlace: ${window.location.href}`);
+        showToast(`Comparte este enlace: ${shareData.url}`);
       }
     });
   }
@@ -666,8 +636,6 @@
   }
 
   function setupMobileVirtualControls() {
-    bindHoldButton(DOM.vBtnLeft, 'left');
-    bindHoldButton(DOM.vBtnRight, 'right');
     bindHoldButton(DOM.vBtnSlide, 'down');
 
     if (DOM.vBtnJump) {
@@ -681,25 +649,28 @@
       DOM.vBtnJump.addEventListener('pointerdown', triggerJump);
     }
 
-    const handleOrientationChange = () => {
-      AppState.virtualInput.left = false;
-      AppState.virtualInput.right = false;
+    const syncRotationLayout = () => {
       AppState.virtualInput.down = false;
       if (gameInstance && gameInstance.scale) {
         gameInstance.scale.refresh();
       }
     };
 
-    window.addEventListener('orientationchange', handleOrientationChange);
-    window.addEventListener('resize', () => {
-      if (gameInstance && gameInstance.scale) {
-        gameInstance.scale.refresh();
-      }
+    window.addEventListener('orientationchange', () => {
+      setTimeout(syncRotationLayout, 120);
     });
+
+    window.addEventListener('resize', () => {
+      syncRotationLayout();
+    });
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncRotationLayout);
+    }
   }
 
   // ==========================================================================
-  // 5. ESCENAS DE PHASER 3 (MENÚ Y JUEGO MULTINIVEL CON RAMPAS)
+  // 5. ESCENAS DE PHASER 4 (MENÚ Y JUEGO MULTINIVEL CON RAMPAS)
   // ==========================================================================
   class MenuScene extends Phaser.Scene {
     constructor() {
@@ -830,7 +801,6 @@
       this.gamepadJumpLock = false;
       this.debugHitboxes = false;
 
-      // Poderes y efectos
       this.hasShield = false;
       this.doubleScoreTimer = 0;
       this.magnetTimer = 0;
@@ -850,7 +820,6 @@
       this.entityGraphics = this.add.graphics();
       this.debugGraphics = this.add.graphics();
 
-      // Estrellas de fondo
       this.stars = Array.from({ length: 48 }, () => ({
         x: Math.random() * width,
         y: 20 + Math.random() * 210,
@@ -862,13 +831,9 @@
       this.farBuildings = this.generateSkyline(18, 110, 210);
       this.nearBuildings = this.generateSkyline(14, 70, 150);
 
-      // Jugador con soporte de 3 niveles de altura (UPPER, STREET, UNDERGROUND)
       this.player = {
         x: 170,
         y: LANE_Y.STREET - 64,
-        baseX: 170,
-        minX: 90,
-        maxX: 390,
         vy: 0,
         lane: 'STREET',
         jumpsUsed: 0,
@@ -877,7 +842,6 @@
         hitbox: new Phaser.Geom.Rectangle(178, LANE_Y.STREET - 60, 30, 58)
       };
 
-      // Estructuras activas del mundo
       this.upperPlatforms = [];
       this.ramps = [];
       this.obstacles = [];
@@ -885,7 +849,6 @@
       this.particles = [];
       this.floatingTexts = [];
 
-      // Crear pasarela superior inicial opcional más adelante
       this.spawnUpperDeck(GAME_CONFIG.WIDTH + 120, 460, true);
 
       this.input.on('pointerdown', () => {
@@ -893,7 +856,6 @@
         focusGameStage();
       });
 
-      // Overlay de Pausa / Fin de Partida
       this.overlayContainer = this.add.container(width / 2, height / 2).setVisible(false).setDepth(50);
       const overlayBg = this.add.rectangle(0, 0, 540, 280, 0x090f1d, 0.94);
       overlayBg.setStrokeStyle(2, 0x00e5ff);
@@ -1071,7 +1033,6 @@
     attemptJump() {
       if (this.isPaused || this.isGameOver) return;
 
-      // Si está en el subterráneo, saltar primero lo devuelve a la calle
       if (this.player.lane === 'UNDERGROUND' && this.player.jumpsUsed === 0) {
         this.player.lane = 'STREET';
         AppState.currentZone = 'CALLE';
@@ -1104,9 +1065,7 @@
     }
 
     readCombinedInputs() {
-      let moveLeft = AppState.keyboardInput.left || AppState.virtualInput.left;
-      let moveRight = AppState.keyboardInput.right || AppState.virtualInput.right;
-      let wantSlide = AppState.keyboardInput.down || AppState.virtualInput.down;
+      const wantSlide = AppState.keyboardInput.down || AppState.virtualInput.down;
 
       if (AppState.keyboardInput.jumpPressed || AppState.virtualInput.jumpPressed) {
         AppState.keyboardInput.jumpPressed = false;
@@ -1118,18 +1077,7 @@
         const pads = navigator.getGamepads();
         for (const pad of pads) {
           if (!pad || !pad.connected) continue;
-          const axisX = pad.axes[0] || 0;
           const axisY = pad.axes[1] || 0;
-
-          if (axisX < -0.3 || (pad.buttons[14] && pad.buttons[14].pressed)) {
-            moveLeft = true;
-          }
-          if (axisX > 0.3 || (pad.buttons[15] && pad.buttons[15].pressed)) {
-            moveRight = true;
-          }
-          if (axisY > 0.4 || (pad.buttons[13] && pad.buttons[13].pressed)) {
-            wantSlide = true;
-          }
 
           const padJump =
             (pad.buttons[0] && pad.buttons[0].pressed) ||
@@ -1146,7 +1094,7 @@
         }
       }
 
-      return { moveLeft, moveRight, wantSlide };
+      return { wantSlide };
     }
 
     getCurrentFloorY() {
@@ -1167,9 +1115,6 @@
       }
     }
 
-    /**
-     * Genera pasarela superior + rampa ascendente de entrada
-     */
     spawnUpperDeck(startX, deckWidth, withRamp = true) {
       const rampW = 135;
       if (withRamp) {
@@ -1191,7 +1136,6 @@
         h: 16
       });
 
-      // Colocar monedas en la pasarela superior como recompensa
       const coinCount = Math.max(3, Math.floor(deckWidth / 90));
       for (let i = 0; i < coinCount; i++) {
         const cx = platformX + 45 + i * 75;
@@ -1206,9 +1150,6 @@
       }
     }
 
-    /**
-     * Genera rampas para subir a nivel superior o descender a subterráneo
-     */
     spawnRampEvent() {
       const spawnX = GAME_CONFIG.WIDTH + 80;
       const createUpRamp = Math.random() > 0.45;
@@ -1217,7 +1158,6 @@
         const deckW = 360 + Math.floor(Math.random() * 240);
         this.spawnUpperDeck(spawnX, deckW, true);
       } else {
-        // Rampa descendente hacia el subterráneo y rampa de salida más adelante
         const rampW = 135;
         const tunnelLen = 420 + Math.floor(Math.random() * 220);
 
@@ -1230,7 +1170,6 @@
           used: false
         });
 
-        // Monedas dentro del subterráneo
         for (let i = 0; i < 4; i++) {
           const cx = spawnX + rampW + 55 + i * 80;
           const cy = LANE_Y.UNDERGROUND - 34;
@@ -1243,7 +1182,6 @@
           });
         }
 
-        // Rampa de ascenso desde el subterráneo de vuelta a la calle
         this.ramps.push({
           kind: 'RAMP_SUB_EXIT',
           x: spawnX + rampW + tunnelLen,
@@ -1255,9 +1193,6 @@
       }
     }
 
-    /**
-     * Genera obstáculos adaptados al plano de altura (UPPER, STREET o UNDERGROUND)
-     */
     spawnObstacle() {
       const spawnX = GAME_CONFIG.WIDTH + 70;
       const lanes = ['STREET'];
@@ -1398,7 +1333,6 @@
     checkCollisions() {
       const playerBox = this.player.hitbox;
 
-      // 1. Monedas y premios
       for (let i = this.collectibles.length - 1; i >= 0; i--) {
         const item = this.collectibles[i];
         if (Phaser.Geom.Intersects.RectangleToRectangle(playerBox, item.hitbox)) {
@@ -1438,7 +1372,6 @@
         }
       }
 
-      // 2. Obstáculos (solo colisionan si están en el mismo plano de altura)
       if (this.invulnFlashTimer > 0) return;
 
       for (const obs of this.obstacles) {
@@ -1499,14 +1432,13 @@
       if (this.invulnFlashTimer > 0) this.invulnFlashTimer = Math.max(0, this.invulnFlashTimer - dt);
       if (this.levelFlashAlpha > 0) this.levelFlashAlpha = Math.max(0, this.levelFlashAlpha - dt * 1.4);
 
-      const { moveLeft, moveRight, wantSlide } = this.readCombinedInputs();
+      const { wantSlide } = this.readCombinedInputs();
 
       this.worldSpeed = Math.min(GAME_CONFIG.MAX_SPEED, this.worldSpeed + dt * 10.5);
       const scoreMult = this.doubleScoreTimer > 0 ? 2 : 1;
       AppState.score += dt * (this.worldSpeed * 0.042) * scoreMult;
       this.gridOffset = (this.gridOffset + this.worldSpeed * dt) % 48;
 
-      // Comprobar cambio de nivel y transformación de fondo
       const computedLevel = Math.floor(AppState.score / GAME_CONFIG.POINTS_PER_LEVEL) + 1;
       if (computedLevel > AppState.level) {
         AppState.level = computedLevel;
@@ -1522,20 +1454,11 @@
         showToast(`Nivel ${AppState.level} — Escenario: ${theme.name}`);
       }
 
-      // Actualizar edificios parallax
       this.updateSkyline(this.farBuildings, this.worldSpeed * 0.16 * dt, 18);
       this.updateSkyline(this.nearBuildings, this.worldSpeed * 0.36 * dt, 14);
 
       const p = this.player;
-      if (moveLeft) {
-        p.x = Math.max(p.minX, p.x - 280 * dt);
-      } else if (moveRight) {
-        p.x = Math.min(p.maxX, p.x + 280 * dt);
-      } else {
-        p.x += (p.baseX - p.x) * Math.min(1, dt * 4);
-      }
 
-      // Mover pasarelas superiores
       for (let i = this.upperPlatforms.length - 1; i >= 0; i--) {
         const pl = this.upperPlatforms[i];
         pl.x -= this.worldSpeed * dt;
@@ -1544,7 +1467,6 @@
         }
       }
 
-      // Mover y evaluar interacción con rampas ascendentes y descendentes
       const playerFootX = p.x + 24;
       for (let i = this.ramps.length - 1; i >= 0; i--) {
         const r = this.ramps[i];
@@ -1589,7 +1511,6 @@
         }
       }
 
-      // Verificar si el jugador sigue sobre una pasarela superior o si se terminó
       if (p.lane === 'UPPER') {
         const onDeck = this.upperPlatforms.some(
           (pl) => playerFootX >= pl.x - 16 && playerFootX <= pl.x + pl.w + 16
@@ -1603,7 +1524,6 @@
 
       const floorY = this.getCurrentFloorY();
 
-      // Gravedad y caída rápida
       if (wantSlide && p.y < floorY - 64) {
         p.vy += GAME_CONFIG.GRAVITY * 1.55 * dt;
       } else {
@@ -1627,7 +1547,6 @@
 
       this.syncPlayerHitbox();
 
-      // Temporizadores de generación
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this.spawnObstacle();
@@ -1647,7 +1566,6 @@
         this.collectibleTimer = 1.2 + Math.random() * 0.85;
       }
 
-      // Mover obstáculos
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
         const obs = this.obstacles[i];
         obs.x -= this.worldSpeed * dt;
@@ -1658,7 +1576,6 @@
         }
       }
 
-      // Mover monedas y premios
       for (let i = this.collectibles.length - 1; i >= 0; i--) {
         const item = this.collectibles[i];
         item.x -= this.worldSpeed * dt;
@@ -1683,7 +1600,6 @@
         }
       }
 
-      // Actualizar partículas
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
         pt.x += pt.vx * dt;
@@ -1695,7 +1611,6 @@
         }
       }
 
-      // Actualizar textos flotantes
       for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
         const ft = this.floatingTexts[i];
         ft.obj.y += ft.vy * dt;
@@ -1752,18 +1667,15 @@
       eg.clear();
       dg.clear();
 
-      // 1. Cielo degradado según el nivel actual
       g.fillGradientStyle(theme.skyTop, theme.skyMid, theme.skyBottom, theme.skyMid, 1);
       g.fillRect(0, 0, width, LANE_Y.STREET);
 
-      // 2. Estrellas
       for (const st of this.stars) {
         const alpha = 0.35 + 0.55 * Math.abs(Math.sin(this.animTime * 2.2 + st.phase));
         g.fillStyle(0xe0f2fe, alpha);
         g.fillCircle(st.x, st.y, st.size);
       }
 
-      // 3. Astro / Sol retro dinámico
       const sunX = width * 0.74;
       const sunY = 175;
       g.fillStyle(theme.sunOuter, 0.24);
@@ -1775,46 +1687,39 @@
         g.fillRect(sunX - 75, sy, 150, 4);
       }
 
-      // 4. Edificios parallax con colores del nivel
       this.drawSkylineLayer(g, this.farBuildings, theme.farBuilding, theme.accent, false);
       this.drawSkylineLayer(g, this.nearBuildings, theme.nearBuilding, theme.accent, true);
 
-      // 5. Franja de Calle y Túnel Subterráneo inferior
       wg.fillStyle(theme.streetFill, 1);
       wg.fillRect(0, LANE_Y.STREET, width, LANE_Y.UNDERGROUND - LANE_Y.STREET);
 
       wg.fillStyle(theme.subFill, 1);
       wg.fillRect(0, LANE_Y.UNDERGROUND - 92, width, height - (LANE_Y.UNDERGROUND - 92));
 
-      // Líneas de horizonte de Calle y Subterráneo
       wg.lineStyle(3, this.doubleScoreTimer > 0 ? 0xe879f9 : theme.accent, 1);
       wg.lineBetween(0, LANE_Y.STREET, width, LANE_Y.STREET);
 
       wg.lineStyle(3, theme.secondary, 0.9);
       wg.lineBetween(0, LANE_Y.UNDERGROUND, width, LANE_Y.UNDERGROUND);
 
-      // Rejilla en movimiento en ambos suelos
       wg.lineStyle(1, theme.accent, 0.22);
       for (let x = -this.gridOffset; x < width; x += 48) {
         wg.lineBetween(x, LANE_Y.STREET, x - 22, LANE_Y.STREET + 38);
         wg.lineBetween(x, LANE_Y.UNDERGROUND, x - 26, height);
       }
 
-      // 6. Dibujar Pasarelas Superiores
       for (const pl of this.upperPlatforms) {
         wg.fillStyle(0x0f172a, 0.95);
         wg.fillRoundedRect(pl.x, pl.y, pl.w, pl.h, 6);
         wg.lineStyle(3, 0x34d399, 1);
         wg.lineBetween(pl.x, pl.y, pl.x + pl.w, pl.y);
 
-        // Pilares de soporte translúcidos
         wg.lineStyle(2, 0x34d399, 0.22);
         for (let sx = pl.x + 30; sx < pl.x + pl.w - 20; sx += 110) {
           wg.lineBetween(sx, pl.y + pl.h, sx, LANE_Y.STREET);
         }
       }
 
-      // 7. Dibujar Rampas Ascendentes y Descendentes
       for (const r of this.ramps) {
         if (r.kind === 'RAMP_UP') {
           wg.fillStyle(0x34d399, 0.28);
@@ -1834,7 +1739,6 @@
         }
       }
 
-      // 8. Monedas y premios
       for (const item of this.collectibles) {
         const pulse = Math.sin(this.animTime * 6 + item.x * 0.03) * 2.5;
         if (item.kind === 'COIN') {
@@ -1867,7 +1771,6 @@
         }
       }
 
-      // 9. Obstáculos
       for (const obs of this.obstacles) {
         if (obs.kind === 'BARRIER') {
           eg.fillStyle(obs.color, 1);
@@ -1914,7 +1817,6 @@
         }
       }
 
-      // 10. Jugador
       const p = this.player;
       const floorY = this.getCurrentFloorY();
       const showPlayer =
@@ -1946,19 +1848,16 @@
         }
       }
 
-      // 11. Partículas
       for (const pt of this.particles) {
         eg.fillStyle(pt.color, Math.max(0, pt.life / pt.maxLife));
         eg.fillCircle(pt.x, pt.y, pt.size);
       }
 
-      // 12. Destello al subir de nivel
       if (this.levelFlashAlpha > 0) {
         eg.fillStyle(0xffffff, this.levelFlashAlpha * 0.35);
         eg.fillRect(0, 0, width, height);
       }
 
-      // 13. Hitboxes de depuración (Tecla H)
       if (this.debugHitboxes) {
         dg.lineStyle(2, 0x22c55e, 1);
         dg.strokeRectShape(p.hitbox);
@@ -2004,7 +1903,7 @@
   }
 
   // ==========================================================================
-  // 6. CONEXIÓN DE BOTONES DE NAVEGACIÓN E INICIO DE PHASER 3
+  // 6. CONEXIÓN DE BOTONES DE NAVEGACIÓN E INICIO DE PHASER 4
   // ==========================================================================
   function setupNavigationButtons() {
     if (DOM.soundToggleBtn) {
@@ -2078,7 +1977,7 @@
       focusGameStage();
       return true;
     } catch (err) {
-      showEngineErrorFallback(err && err.message ? err.message : 'Error al inicializar Phaser 3.');
+      showEngineErrorFallback(err && err.message ? err.message : 'Error al inicializar Phaser 4.');
       return true;
     }
   }
@@ -2112,9 +2011,9 @@
         attempts += 1;
         if (startPhaserGame()) {
           clearInterval(retryTimer);
-        } else if (attempts >= 20) {
+        } else if (attempts >= 25) {
           clearInterval(retryTimer);
-          showEngineErrorFallback('No se pudo cargar Phaser 3 desde el CDN. Verifica tu conexión o recarga la página.');
+          showEngineErrorFallback('No se pudo cargar Phaser 4 desde el CDN. Verifica tu conexión o recarga la página.');
         }
       }, 150);
     }
