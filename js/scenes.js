@@ -568,8 +568,20 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const rampClearance = SPAWN_SPACING.RAMP_CLEARANCE;
       const minObstacleGap = SPAWN_SPACING.OBSTACLE_GAP;
       const collectibleClearance = SPAWN_SPACING.COLLECTIBLE_CLEARANCE;
+      const lanes = ['STREET'];
+      const hasUpperPlatform = this.upperPlatforms.some(
+        (pl) => pl.x < spawnX + maxObstacleWidth && pl.x + pl.w > spawnX - 60
+      );
+      if (hasUpperPlatform) {
+        lanes.push('UPPER', 'UPPER');
+      }
+      lanes.push('UNDERGROUND', 'UNDERGROUND');
+
+      const targetLane = lanes[Math.floor(Math.random() * lanes.length)];
       const tooCloseToObstacle = this.obstacles.some(
-        (obs) => obs.x + obs.w + minObstacleGap > spawnX
+        (obs) =>
+          obs.lane === targetLane &&
+          obs.x + obs.w + minObstacleGap > spawnX
       );
       const tooCloseToCollectible = this.collectibles.some(
         (item) =>
@@ -587,19 +599,16 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         tooCloseToRamp
       ) return false;
 
-      const lanes = ['STREET'];
-      const hasUpperPlatform = this.upperPlatforms.some(
-        (pl) => pl.x < spawnX + maxObstacleWidth && pl.x + pl.w > spawnX - 60
-      );
-      if (hasUpperPlatform) {
-        lanes.push('UPPER', 'UPPER');
-      }
-      lanes.push('UNDERGROUND', 'UNDERGROUND');
-
-      const targetLane = lanes[Math.floor(Math.random() * lanes.length)];
       const baseFloorY = LANE_Y[targetLane];
 
-      const types = ['BARRIER', 'HIGH_DRONE', 'SPIKE_TRIO', 'SAW_BLADE', 'DOUBLE_BLOCK'];
+      const types = [
+        'BARRIER',
+        'HIGH_DRONE',
+        'HIGH_DRONE',
+        'SPIKE_TRIO',
+        'SAW_BLADE',
+        'DOUBLE_BLOCK'
+      ];
       const kind = types[Math.floor(Math.random() * types.length)];
 
       if (kind === 'BARRIER') {
@@ -1031,9 +1040,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           (SPAWN_SPACING.OBSTACLE_GAP + SPAWN_SPACING.OBSTACLE_WIDTH) / this.worldSpeed;
         const interval = Math.max(
           minSpacingInterval,
-          1.15 - this.worldSpeed / 1500
+          0.95 - this.worldSpeed / 1700
         );
-        this.spawnTimer = interval + Math.random() * 0.12;
+        this.spawnTimer = interval + Math.random() * 0.06;
       }
 
       this.rampTimer -= dt;
@@ -1161,22 +1170,11 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         g.fillCircle(st.x, st.y, st.size);
       }
 
-      const coreX = width * 0.74;
-      const coreY = 175;
-      g.fillStyle(theme.sunOuter, 0.12);
-      g.fillCircle(coreX, coreY, 96);
-      g.lineStyle(4, theme.sunOuter, 0.85);
-      g.strokeCircle(coreX, coreY, 72);
-      g.lineStyle(2, theme.sunInner, 0.8);
-      g.strokeCircle(coreX, coreY, 52);
-      g.lineBetween(coreX - 36, coreY, coreX + 36, coreY);
-      g.lineBetween(coreX, coreY - 36, coreX, coreY + 36);
-
       for (let i = 0; i < 5; i++) {
         const traceX = width * (0.12 + i * 0.18);
         const traceY = 54 + (i % 2) * 28;
         const branchX = traceX + (i % 2 === 0 ? 34 : -34);
-        g.lineStyle(2, i % 2 === 0 ? theme.accent : theme.secondary, 0.2);
+        g.lineStyle(2, i % 2 === 0 ? theme.accent : theme.secondary, 0.34);
         g.lineBetween(traceX, traceY, traceX, traceY + 42);
         g.lineBetween(traceX, traceY + 42, branchX, traceY + 42);
         g.lineBetween(branchX, traceY + 42, branchX, traceY + 62);

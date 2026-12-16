@@ -26,25 +26,23 @@
   };
 
   const SPAWN_SPACING = {
-    OBSTACLE_GAP: 420,
+    OBSTACLE_GAP: 360,
     OBSTACLE_WIDTH: 70,
     RAMP_CLEARANCE: 180,
     COLLECTIBLE_CLEARANCE: 300
   };
 
   const CYBER_CITY_THEME = {
-    name: 'Ciudad Cibernética',
-    skyTop: 0x02050a,
-    skyMid: 0x101722,
-    skyBottom: 0x250915,
-    sunOuter: 0xff294f,
-    sunInner: 0x32e6ff,
-    farBuilding: 0x080d16,
-    nearBuilding: 0x111a26,
-    accent: 0x32e6ff,
-    secondary: 0xff294f,
-    streetFill: 0x080c12,
-    subFill: 0x03060b
+    name: 'Neón Digital',
+    skyTop: 0x02040d,
+    skyMid: 0x08132b,
+    skyBottom: 0x170b32,
+    farBuilding: 0x080b1a,
+    nearBuilding: 0x10142b,
+    accent: 0x29f2ff,
+    secondary: 0xff32b9,
+    streetFill: 0x070b16,
+    subFill: 0x02050d
   };
 
   const AppState = {
