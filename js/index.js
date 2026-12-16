@@ -27,9 +27,9 @@
 
   // Coordenadas verticales de los 3 planos de juego
   const LANE_Y = {
-    UPPER: 255,        // Plataforma superior elevada
+    UPPER: 205,        // Plataforma superior elevada
     STREET: 425,       // Pista principal de calle
-    UNDERGROUND: 565   // Pista subterránea
+    UNDERGROUND: 595   // Pista subterránea
   };
 
   const GAME_CONFIG = {
@@ -43,79 +43,20 @@
     POINTS_PER_LEVEL: 900
   };
 
-  // Temas visuales del escenario que rotan al subir de nivel
-  const LEVEL_THEMES = [
-    {
-      name: 'Ciberciudad Neón',
-      skyTop: 0x050816,
-      skyMid: 0x0c1433,
-      skyBottom: 0x1a1040,
-      sunOuter: 0xff2a85,
-      sunInner: 0xfbbf24,
-      farBuilding: 0x0d1833,
-      nearBuilding: 0x13264d,
-      accent: 0x00e5ff,
-      secondary: 0xff2a85,
-      streetFill: 0x0b1326,
-      subFill: 0x060913
-    },
-    {
-      name: 'Atardecer Synthwave',
-      skyTop: 0x1f0924,
-      skyMid: 0x4c1238,
-      skyBottom: 0x832136,
-      sunOuter: 0xf97316,
-      sunInner: 0xfef08a,
-      farBuilding: 0x260d2b,
-      nearBuilding: 0x3b1338,
-      accent: 0xfbbf24,
-      secondary: 0xf43f5e,
-      streetFill: 0x1b0b1e,
-      subFill: 0x0f0512
-    },
-    {
-      name: 'Metrópoli Esmeralda',
-      skyTop: 0x031817,
-      skyMid: 0x06322f,
-      skyBottom: 0x0d4f48,
-      sunOuter: 0x10b981,
-      sunInner: 0xa7f3d0,
-      farBuilding: 0x072623,
-      nearBuilding: 0x0b3b36,
-      accent: 0x34d399,
-      secondary: 0x38bdf8,
-      streetFill: 0x061f1d,
-      subFill: 0x031110
-    },
-    {
-      name: 'Tormenta Carmesí',
-      skyTop: 0x19060c,
-      skyMid: 0x380b18,
-      skyBottom: 0x5c1125,
-      sunOuter: 0xef4444,
-      sunInner: 0xfdba74,
-      farBuilding: 0x240811,
-      nearBuilding: 0x3d0d1c,
-      accent: 0xfb7185,
-      secondary: 0xfacc15,
-      streetFill: 0x1a060c,
-      subFill: 0x0d0306
-    },
-    {
-      name: 'Horizonte Ártico',
-      skyTop: 0x07192c,
-      skyMid: 0x0e3356,
-      skyBottom: 0x1b5280,
-      sunOuter: 0x38bdf8,
-      sunInner: 0xe0f2fe,
-      farBuilding: 0x0a223b,
-      nearBuilding: 0x113659,
-      accent: 0x7dd3fc,
-      secondary: 0xc084fc,
-      streetFill: 0x081a2e,
-      subFill: 0x040d18
-    }
-  ];
+  const RETROWAVE_THEME = {
+    name: 'Retrowave Neón',
+    skyTop: 0x10051f,
+    skyMid: 0x29104b,
+    skyBottom: 0x70235f,
+    sunOuter: 0xff2a85,
+    sunInner: 0xffb347,
+    farBuilding: 0x170d35,
+    nearBuilding: 0x211044,
+    accent: 0x00e5ff,
+    secondary: 0xff2a85,
+    streetFill: 0x100b27,
+    subFill: 0x080719
+  };
 
   const AppState = {
     score: 0,
@@ -348,6 +289,7 @@
   function showToast(text, duration = 2300) {
     if (!DOM.toastMessage) return;
     DOM.toastMessage.textContent = text;
+    DOM.toastMessage.title = text;
     DOM.toastMessage.classList.add('visible');
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => {
@@ -566,9 +508,9 @@
       const fallbackText = `${shareData.text} ${shareData.url}`;
       try {
         await navigator.clipboard.writeText(fallbackText);
-        showToast('Enlace y puntuación copiados al portapapeles.');
+        showToast('¡Enlace copiado!');
       } catch (_) {
-        showToast(`Comparte este enlace: ${shareData.url}`);
+        showToast('Enlace listo para compartir.');
       }
     });
   }
@@ -594,7 +536,7 @@
   function setupGamepadDetection() {
     window.addEventListener('gamepadconnected', (e) => {
       updateGamepadStatus(true, e.gamepad.id);
-      showToast(`Mando conectado: ${e.gamepad.id}`);
+      showToast('Mando conectado.');
     });
 
     window.addEventListener('gamepaddisconnected', () => {
@@ -808,6 +750,7 @@
       this.invulnFlashTimer = 0;
       this.levelFlashAlpha = 0;
       this.wasSlidingLastFrame = false;
+      this.rampTransition = null;
     }
 
     create() {
@@ -932,8 +875,7 @@
     }
 
     getCurrentLevelTheme() {
-      const idx = (AppState.level - 1) % LEVEL_THEMES.length;
-      return LEVEL_THEMES[idx];
+      return RETROWAVE_THEME;
     }
 
     generateSkyline(count, minH, maxH) {
@@ -1016,7 +958,7 @@
       const txt = this.add
         .text(x, y, label, {
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: '18px',
+          fontSize: '14px',
           fontStyle: 'bold',
           color,
           stroke: '#050811',
@@ -1026,13 +968,13 @@
 
       this.floatingTexts.push({
         obj: txt,
-        vy: -55,
+        vy: -38,
         life: 0.85
       });
     }
 
     attemptJump() {
-      if (this.isPaused || this.isGameOver) return;
+      if (this.isPaused || this.isGameOver || this.rampTransition) return;
 
       if (this.player.lane === 'UNDERGROUND' && this.player.jumpsUsed === 0) {
         this.player.lane = 'STREET';
@@ -1107,7 +1049,9 @@
     syncPlayerHitbox() {
       const p = this.player;
       const floorY = this.getCurrentFloorY();
-      if (p.state === 'SLIDING') {
+      if (p.state === 'RAMPING') {
+        p.hitbox.setTo(p.x + 8, p.y + 8, 30, 46);
+      } else if (p.state === 'SLIDING') {
         p.hitbox.setTo(p.x + 4, floorY - 30, 46, 28);
       } else if (p.state === 'JUMPING') {
         p.hitbox.setTo(p.x + 8, p.y + 8, 30, 46);
@@ -1117,7 +1061,7 @@
     }
 
     spawnUpperDeck(startX, deckWidth, withRamp = true) {
-      const rampW = 135;
+      const rampW = 260;
       if (withRamp) {
         this.ramps.push({
           kind: 'RAMP_UP',
@@ -1159,7 +1103,7 @@
         const deckW = 360 + Math.floor(Math.random() * 240);
         this.spawnUpperDeck(spawnX, deckW, true);
       } else {
-        const rampW = 135;
+        const rampW = 260;
         const tunnelLen = 420 + Math.floor(Math.random() * 220);
 
         this.ramps.push({
@@ -1352,21 +1296,21 @@
             SoundFX.powerup();
             this.spawnBurstParticles(item.x, item.y, 0x22c55e, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡ESCUDO ACTIVO!', '#4ade80');
-            showToast('¡Premio: Escudo de energía activado!');
+            showToast('¡Escudo activado!');
           } else if (item.kind === 'DOUBLE_SCORE') {
             this.doubleScoreTimer = 10;
             AppState.score += 100 * mult;
             SoundFX.powerup();
             this.spawnBurstParticles(item.x, item.y, 0xe879f9, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡PUNTOS X2 (10s)!', '#f0abfc');
-            showToast('¡Premio: Puntuación Doble durante 10 segundos!');
+            showToast('¡Puntos dobles por 10 s!');
           } else if (item.kind === 'MAGNET') {
             this.magnetTimer = 10;
             AppState.score += 100 * mult;
             SoundFX.powerup();
             this.spawnBurstParticles(item.x, item.y, 0x00e5ff, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡IMÁN DE MONEDAS!', '#38bdf8');
-            showToast('¡Premio: Imán de monedas activado por 10s!');
+            showToast('¡Imán de monedas por 10 s!');
           }
 
           this.collectibles.splice(i, 1);
@@ -1387,7 +1331,7 @@
             SoundFX.shieldBreak();
             this.spawnBurstParticles(this.player.x + 25, this.player.y + 30, 0x22c55e, 24);
             this.spawnFloatingPopup(this.player.x + 25, this.player.y - 15, '¡ESCUDO ROTO!', '#4ade80');
-            showToast('¡Tu escudo absorbió el impacto!');
+            showToast('¡Escudo absorbió el golpe!');
             break;
           } else {
             SoundFX.crash();
@@ -1443,16 +1387,15 @@
       const computedLevel = Math.floor(AppState.score / GAME_CONFIG.POINTS_PER_LEVEL) + 1;
       if (computedLevel > AppState.level) {
         AppState.level = computedLevel;
-        const theme = this.getCurrentLevelTheme();
         this.levelFlashAlpha = 0.55;
         SoundFX.levelUp();
         this.spawnFloatingPopup(
           GAME_CONFIG.WIDTH / 2,
           150,
-          `¡NIVEL ${AppState.level}: ${theme.name.toUpperCase()}!`,
+          `¡NIVEL ${AppState.level}!`,
           '#34d399'
         );
-        showToast(`Nivel ${AppState.level} — Escenario: ${theme.name}`);
+        showToast(`¡Nivel ${AppState.level}!`);
       }
 
       this.updateSkyline(this.farBuildings, this.worldSpeed * 0.16 * dt, 18);
@@ -1473,37 +1416,50 @@
         const r = this.ramps[i];
         r.x -= this.worldSpeed * dt;
 
-        if (!r.used && playerFootX >= r.x && playerFootX <= r.x + r.w) {
-          if (r.kind === 'RAMP_UP' && p.lane === 'STREET' && !wantSlide) {
+        if (
+          !this.rampTransition &&
+          !r.used &&
+          playerFootX >= r.x &&
+          playerFootX <= r.x + r.w &&
+          p.state !== 'JUMPING'
+        ) {
+          const targetLane = r.kind === 'RAMP_UP'
+            ? 'UPPER'
+            : r.kind === 'RAMP_DOWN'
+              ? 'UNDERGROUND'
+              : 'STREET';
+          const validRamp =
+            (r.kind === 'RAMP_UP' && p.lane === 'STREET' && !wantSlide) ||
+            (r.kind === 'RAMP_DOWN' && p.lane === 'STREET') ||
+            (r.kind === 'RAMP_SUB_EXIT' && p.lane === 'UNDERGROUND');
+
+          if (validRamp) {
             r.used = true;
-            p.lane = 'UPPER';
-            p.y = LANE_Y.UPPER - 64;
+            const goingDown = targetLane === 'UNDERGROUND';
+            const fromY = p.y;
+            const toY = LANE_Y[targetLane] - 64;
+            this.rampTransition = {
+              elapsed: 0,
+              duration: Phaser.Math.Clamp(r.w / this.worldSpeed, 0.38, 0.68),
+              fromY,
+              toY,
+              targetLane
+            };
             p.vy = 0;
-            p.jumpsUsed = 0;
-            AppState.currentZone = 'SUPERIOR';
-            SoundFX.ramp('UP');
-            this.spawnBurstParticles(p.x + 24, p.y + 58, 0x34d399, 16);
-            this.spawnFloatingPopup(p.x + 30, p.y - 16, '▲ NIVEL SUPERIOR', '#34d399');
-          } else if (r.kind === 'RAMP_DOWN' && p.lane === 'STREET') {
-            r.used = true;
-            p.lane = 'UNDERGROUND';
-            p.y = LANE_Y.UNDERGROUND - 64;
-            p.vy = 0;
-            p.jumpsUsed = 0;
-            AppState.currentZone = 'SUBTERRÁNEO';
-            SoundFX.ramp('DOWN');
-            this.spawnBurstParticles(p.x + 24, p.y + 58, 0xff2a85, 16);
-            this.spawnFloatingPopup(p.x + 30, p.y - 16, '▼ SUBTERRÁNEO', '#fb7185');
-          } else if (r.kind === 'RAMP_SUB_EXIT' && p.lane === 'UNDERGROUND') {
-            r.used = true;
-            p.lane = 'STREET';
-            p.y = LANE_Y.STREET - 64;
-            p.vy = 0;
-            p.jumpsUsed = 0;
-            AppState.currentZone = 'CALLE';
-            SoundFX.ramp('UP');
-            this.spawnBurstParticles(p.x + 24, p.y + 58, 0x00e5ff, 16);
-            this.spawnFloatingPopup(p.x + 30, p.y - 16, '▲ REGRESO A CALLE', '#38bdf8');
+            p.state = 'RAMPING';
+            SoundFX.ramp(goingDown ? 'DOWN' : 'UP');
+            this.spawnBurstParticles(
+              p.x + 24,
+              p.y + 58,
+              goingDown ? 0xff2a85 : 0x00e5ff,
+              12
+            );
+            this.spawnFloatingPopup(
+              p.x + 30,
+              p.y - 16,
+              goingDown ? '▼ BAJANDO' : targetLane === 'UPPER' ? '▲ SUBIENDO' : '▲ A CALLE',
+              goingDown ? '#fb7185' : '#38bdf8'
+            );
           }
         }
 
@@ -1512,7 +1468,26 @@
         }
       }
 
-      if (p.lane === 'UPPER') {
+      if (this.rampTransition) {
+        const transition = this.rampTransition;
+        transition.elapsed = Math.min(transition.duration, transition.elapsed + dt);
+        const progress = transition.elapsed / transition.duration;
+        const easedProgress = progress * progress * (3 - 2 * progress);
+        p.y = transition.fromY + (transition.toY - transition.fromY) * easedProgress;
+        p.vy = 0;
+        p.state = 'RAMPING';
+        if (progress >= 1) {
+          p.lane = transition.targetLane;
+          p.jumpsUsed = 0;
+          p.state = 'RUNNING';
+          AppState.currentZone = transition.targetLane === 'UPPER'
+            ? 'SUPERIOR'
+            : transition.targetLane === 'UNDERGROUND'
+              ? 'SUBTERRÁNEO'
+              : 'CALLE';
+          this.rampTransition = null;
+        }
+      } else if (p.lane === 'UPPER') {
         const onDeck = this.upperPlatforms.some(
           (pl) => playerFootX >= pl.x - 16 && playerFootX <= pl.x + pl.w + 16
         );
@@ -1523,26 +1498,28 @@
         }
       }
 
-      const floorY = this.getCurrentFloorY();
+      if (!this.rampTransition) {
+        const floorY = this.getCurrentFloorY();
 
-      if (wantSlide && p.y < floorY - 64) {
-        p.vy += GAME_CONFIG.GRAVITY * 1.55 * dt;
-      } else {
-        p.vy += GAME_CONFIG.GRAVITY * dt;
-      }
-
-      p.y += p.vy * dt;
-
-      if (p.y >= floorY - 64) {
-        p.y = floorY - 64;
-        p.vy = 0;
-        p.jumpsUsed = 0;
-        p.state = wantSlide ? 'SLIDING' : 'RUNNING';
-        if (wantSlide && !this.wasSlidingLastFrame) {
-          SoundFX.slide();
+        if (wantSlide && p.y < floorY - 64) {
+          p.vy += GAME_CONFIG.GRAVITY * 1.55 * dt;
+        } else {
+          p.vy += GAME_CONFIG.GRAVITY * dt;
         }
-      } else {
-        p.state = 'JUMPING';
+
+        p.y += p.vy * dt;
+
+        if (p.y >= floorY - 64) {
+          p.y = floorY - 64;
+          p.vy = 0;
+          p.jumpsUsed = 0;
+          p.state = wantSlide ? 'SLIDING' : 'RUNNING';
+          if (wantSlide && !this.wasSlidingLastFrame) {
+            SoundFX.slide();
+          }
+        } else {
+          p.state = 'JUMPING';
+        }
       }
       this.wasSlidingLastFrame = p.state === 'SLIDING';
 
@@ -1703,9 +1680,19 @@
       wg.lineStyle(3, theme.secondary, 0.9);
       wg.lineBetween(0, LANE_Y.UNDERGROUND, width, LANE_Y.UNDERGROUND);
 
-      wg.lineStyle(1, theme.accent, 0.22);
+      wg.lineStyle(1, theme.accent, 0.2);
+      for (let i = 0; i <= 12; i++) {
+        const bottomX = (width / 12) * i - this.gridOffset;
+        wg.lineBetween(width / 2, LANE_Y.STREET, bottomX, LANE_Y.UNDERGROUND);
+      }
+      for (let row = 1; row <= 5; row++) {
+        const y = LANE_Y.STREET + ((LANE_Y.UNDERGROUND - LANE_Y.STREET) * row) / 5;
+        wg.lineStyle(1, theme.secondary, 0.08 + row * 0.025);
+        wg.lineBetween(0, y, width, y);
+      }
+
+      wg.lineStyle(1, theme.accent, 0.18);
       for (let x = -this.gridOffset; x < width; x += 48) {
-        wg.lineBetween(x, LANE_Y.STREET, x - 22, LANE_Y.STREET + 38);
         wg.lineBetween(x, LANE_Y.UNDERGROUND, x - 26, height);
       }
 

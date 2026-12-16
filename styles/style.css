@@ -337,22 +337,26 @@ body {
 
 .toast-banner {
   position: absolute;
-  top: 12px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(15, 23, 42, 0.92);
   color: #f8fafc;
   border: 1px solid var(--accent-primary);
   border-radius: 8px;
-  padding: 6px 14px;
-  font-size: 0.82rem;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  line-height: 1.2;
   font-weight: 700;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s ease;
   z-index: 30;
   text-align: center;
-  max-width: 88%;
+  max-width: min(78%, 360px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toast-banner.visible {
@@ -472,6 +476,12 @@ body {
   .phaser-container {
     height: auto;
     aspect-ratio: 16 / 9;
+  }
+
+  .toast-banner {
+    max-width: calc(100% - 24px);
+    padding: 4px 8px;
+    font-size: 0.68rem;
   }
 
   .instructions-card {
