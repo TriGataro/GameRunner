@@ -6,7 +6,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
     LANE_Y,
     GAME_CONFIG,
     SPAWN_SPACING,
-    RETROWAVE_THEME,
+    CYBER_CITY_THEME,
     SoundFX,
     showToast,
     updateHudDisplays,
@@ -30,15 +30,21 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const menuSubtitleFontSize = Phaser.Math.Clamp(Math.round(13 / displayScale), 20, 38);
 
       const g = this.add.graphics();
-      g.fillGradientStyle(0x060b19, 0x0b1736, 0x131d47, 0x081126, 1);
+      g.fillGradientStyle(
+        CYBER_CITY_THEME.skyTop,
+        CYBER_CITY_THEME.skyMid,
+        CYBER_CITY_THEME.skyBottom,
+        CYBER_CITY_THEME.skyMid,
+        1
+      );
       g.fillRect(0, 0, width, height);
 
       // Vista previa decorativa de los 3 niveles (Superior, Calle y Subterráneo)
-      g.lineStyle(2, 0x34d399, 0.35);
+      g.lineStyle(2, CYBER_CITY_THEME.accent, 0.35);
       g.lineBetween(0, LANE_Y.UPPER, width, LANE_Y.UPPER);
-      g.lineStyle(2, 0x00e5ff, 0.45);
+      g.lineStyle(2, CYBER_CITY_THEME.accent, 0.45);
       g.lineBetween(0, LANE_Y.STREET, width, LANE_Y.STREET);
-      g.lineStyle(2, 0xff2a85, 0.35);
+      g.lineStyle(2, CYBER_CITY_THEME.secondary, 0.35);
       g.lineBetween(0, LANE_Y.UNDERGROUND, width, LANE_Y.UNDERGROUND);
 
       this.add
@@ -278,7 +284,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
     }
 
     getCurrentLevelTheme() {
-      return RETROWAVE_THEME;
+      return CYBER_CITY_THEME;
     }
 
     generateSkyline(count, minH, maxH) {
@@ -484,9 +490,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         h: 16
       });
 
-      const coinCount = Math.max(3, Math.floor(deckWidth / 90));
+      const coinCount = Math.max(5, Math.floor(deckWidth / 150));
       for (let i = 0; i < coinCount; i++) {
-        const cx = platformX + 45 + i * 75;
+        const cx = platformX + 45 + i * 110;
         const cy = LANE_Y.UPPER - 34;
         this.collectibles.push({
           kind: 'COIN',
@@ -532,9 +538,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         used: false
       });
 
-      const tunnelCoinCount = Math.max(7, Math.floor(tunnelLen / 140));
+      const tunnelCoinCount = Math.max(5, Math.floor(tunnelLen / 200));
       for (let i = 0; i < tunnelCoinCount; i++) {
-        const cx = spawnX + rampW + 55 + i * 110;
+        const cx = spawnX + rampW + 55 + i * 140;
         const cy = LANE_Y.UNDERGROUND - 34;
         this.collectibles.push({
           kind: 'COIN',
@@ -588,9 +594,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       if (hasUpperPlatform) {
         lanes.push('UPPER', 'UPPER');
       }
-      if (Math.random() > 0.25) {
-        lanes.push('UNDERGROUND', 'UNDERGROUND');
-      }
+      lanes.push('UNDERGROUND', 'UNDERGROUND');
 
       const targetLane = lanes[Math.floor(Math.random() * lanes.length)];
       const baseFloorY = LANE_Y[targetLane];
@@ -686,8 +690,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const collectibleClearance = SPAWN_SPACING.COLLECTIBLE_CLEARANCE;
       const roll = Math.random();
 
-      if (roll < 0.6) {
-        const count = 3 + Math.floor(Math.random() * 3);
+      if (roll < 0.45) {
+        const count = 2 + Math.floor(Math.random() * 3);
         const arcHeight = Math.random() > 0.45 ? 110 : 40;
         const coinPositions = Array.from({ length: count }, (_, i) => {
           const arcOffset = arcHeight > 60 ? Math.sin((i / (count - 1)) * Math.PI) * 50 : 0;
@@ -725,7 +729,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         ) return;
 
         const prizeTypes = ['SHIELD', 'DOUBLE_SCORE', 'MAGNET'];
-        const prize = Math.random() < 0.15
+        const prize = Math.random() < 0.05
           ? 'EXTRA_LIFE'
           : prizeTypes[Math.floor(Math.random() * prizeTypes.length)];
         const colors = {
@@ -1027,9 +1031,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           (SPAWN_SPACING.OBSTACLE_GAP + SPAWN_SPACING.OBSTACLE_WIDTH) / this.worldSpeed;
         const interval = Math.max(
           minSpacingInterval,
-          1.3 - this.worldSpeed / 1500
+          1.15 - this.worldSpeed / 1500
         );
-        this.spawnTimer = interval + Math.random() * 0.25;
+        this.spawnTimer = interval + Math.random() * 0.12;
       }
 
       this.rampTimer -= dt;
@@ -1157,15 +1161,25 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         g.fillCircle(st.x, st.y, st.size);
       }
 
-      const sunX = width * 0.74;
-      const sunY = 175;
-      g.fillStyle(theme.sunOuter, 0.24);
-      g.fillCircle(sunX, sunY, 96);
-      g.fillStyle(theme.sunInner, 0.32);
-      g.fillCircle(sunX, sunY, 72);
-      g.fillStyle(theme.skyMid, 0.72);
-      for (let sy = sunY + 8; sy < sunY + 72; sy += 13) {
-        g.fillRect(sunX - 75, sy, 150, 4);
+      const coreX = width * 0.74;
+      const coreY = 175;
+      g.fillStyle(theme.sunOuter, 0.12);
+      g.fillCircle(coreX, coreY, 96);
+      g.lineStyle(4, theme.sunOuter, 0.85);
+      g.strokeCircle(coreX, coreY, 72);
+      g.lineStyle(2, theme.sunInner, 0.8);
+      g.strokeCircle(coreX, coreY, 52);
+      g.lineBetween(coreX - 36, coreY, coreX + 36, coreY);
+      g.lineBetween(coreX, coreY - 36, coreX, coreY + 36);
+
+      for (let i = 0; i < 5; i++) {
+        const traceX = width * (0.12 + i * 0.18);
+        const traceY = 54 + (i % 2) * 28;
+        const branchX = traceX + (i % 2 === 0 ? 34 : -34);
+        g.lineStyle(2, i % 2 === 0 ? theme.accent : theme.secondary, 0.2);
+        g.lineBetween(traceX, traceY, traceX, traceY + 42);
+        g.lineBetween(traceX, traceY + 42, branchX, traceY + 42);
+        g.lineBetween(branchX, traceY + 42, branchX, traceY + 62);
       }
 
       this.drawSkylineLayer(g, this.farBuildings, theme.farBuilding, theme.accent, false);
@@ -1202,10 +1216,10 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       for (const pl of this.upperPlatforms) {
         wg.fillStyle(0x0f172a, 0.95);
         wg.fillRoundedRect(pl.x, pl.y, pl.w, pl.h, 6);
-        wg.lineStyle(3, 0x34d399, 1);
+        wg.lineStyle(3, theme.accent, 1);
         wg.lineBetween(pl.x, pl.y, pl.x + pl.w, pl.y);
 
-        wg.lineStyle(2, 0x34d399, 0.22);
+        wg.lineStyle(2, theme.accent, 0.22);
         for (let sx = pl.x + 30; sx < pl.x + pl.w - 20; sx += 110) {
           wg.lineBetween(sx, pl.y + pl.h, sx, LANE_Y.STREET);
         }
@@ -1213,14 +1227,14 @@ window.NeonRunnerCreateScenes = function (dependencies) {
 
       for (const r of this.ramps) {
         if (r.kind === 'RAMP_UP') {
-          wg.fillStyle(0x34d399, 0.28);
+          wg.fillStyle(theme.accent, 0.28);
           wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x + r.w, r.fromY);
-          wg.lineStyle(4, 0x34d399, 1);
+          wg.lineStyle(4, theme.accent, 1);
           wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
         } else if (r.kind === 'RAMP_DOWN') {
-          wg.fillStyle(0xff2a85, 0.28);
+          wg.fillStyle(theme.secondary, 0.28);
           wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x, r.toY);
-          wg.lineStyle(4, 0xff2a85, 1);
+          wg.lineStyle(4, theme.secondary, 1);
           wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
         } else {
           wg.fillStyle(0x38bdf8, 0.28);

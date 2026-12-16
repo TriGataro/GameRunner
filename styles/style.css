@@ -568,6 +568,20 @@ body {
   }
 }
 
+@media (max-width: 480px), (orientation: landscape) and (max-height: 620px) {
+  .touch-action-bar {
+    grid-template-areas: "slide jump";
+  }
+
+  #vBtnSlide {
+    grid-area: slide;
+  }
+
+  #vBtnJump {
+    grid-area: jump;
+  }
+}
+
 /* ==========================================================================
    7. INSTRUCCIONES Y FOOTER
    ========================================================================== */

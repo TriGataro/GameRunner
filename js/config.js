@@ -32,19 +32,19 @@
     COLLECTIBLE_CLEARANCE: 300
   };
 
-  const RETROWAVE_THEME = {
-    name: 'Retrowave Neón',
-    skyTop: 0x10051f,
-    skyMid: 0x29104b,
-    skyBottom: 0x70235f,
-    sunOuter: 0xff2a85,
-    sunInner: 0xffb347,
-    farBuilding: 0x170d35,
-    nearBuilding: 0x211044,
-    accent: 0x00e5ff,
-    secondary: 0xff2a85,
-    streetFill: 0x100b27,
-    subFill: 0x080719
+  const CYBER_CITY_THEME = {
+    name: 'Ciudad Cibernética',
+    skyTop: 0x02050a,
+    skyMid: 0x101722,
+    skyBottom: 0x250915,
+    sunOuter: 0xff294f,
+    sunInner: 0x32e6ff,
+    farBuilding: 0x080d16,
+    nearBuilding: 0x111a26,
+    accent: 0x32e6ff,
+    secondary: 0xff294f,
+    streetFill: 0x080c12,
+    subFill: 0x03060b
   };
 
   const AppState = {
@@ -96,7 +96,7 @@
     LANE_Y,
     GAME_CONFIG,
     SPAWN_SPACING,
-    RETROWAVE_THEME,
+    CYBER_CITY_THEME,
     AppState,
     DOM
   };

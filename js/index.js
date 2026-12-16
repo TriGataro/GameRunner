@@ -24,7 +24,7 @@
     LANE_Y,
     GAME_CONFIG,
     SPAWN_SPACING,
-    RETROWAVE_THEME,
+    CYBER_CITY_THEME,
     AppState,
     DOM
   } = window.NeonRunnerConfig;
@@ -450,7 +450,7 @@
           LANE_Y,
           GAME_CONFIG,
           SPAWN_SPACING,
-          RETROWAVE_THEME,
+          CYBER_CITY_THEME,
           SoundFX,
           showToast,
           updateHudDisplays,
