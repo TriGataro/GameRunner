@@ -605,10 +605,15 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         'BARRIER',
         'HIGH_DRONE',
         'HIGH_DRONE',
-        'HIGH_DRONE',
         'SPIKE_TRIO',
         'SAW_BLADE',
-        'DOUBLE_BLOCK'
+        'DOUBLE_BLOCK',
+        'LASER_GATE',
+        'SHOCK_PYLON',
+        'SKITTER_BOT',
+        'SKITTER_BOT',
+        'WAVE_DRONE',
+        'JUMPER_MECH'
       ];
       const kind = types[Math.floor(Math.random() * types.length)];
 
@@ -674,6 +679,101 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           accent: 0xfde047,
           hasCollided: false,
           hitbox: new Phaser.Geom.Rectangle(spawnX + 9, y + 9, size - 18, size - 18)
+        });
+      } else if (kind === 'LASER_GATE') {
+        // Obstáculo alto con haz horizontal inferior que obliga a saltar con precisión
+        const w = 74;
+        const h = 34;
+        const y = baseFloorY - h;
+        this.obstacles.push({
+          kind,
+          lane: targetLane,
+          x: spawnX,
+          y,
+          w,
+          h,
+          color: 0xa855f7,
+          accent: 0xf0abfc,
+          hasCollided: false,
+          hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 6, w - 12, h - 8)
+        });
+      } else if (kind === 'SHOCK_PYLON') {
+        // Obstáculo vertical doble con arco eléctrico central
+        const w = 40;
+        const h = 68;
+        const y = baseFloorY - h;
+        this.obstacles.push({
+          kind,
+          lane: targetLane,
+          x: spawnX,
+          y,
+          w,
+          h,
+          color: 0x06b6d4,
+          accent: 0x67e8f9,
+          hasCollided: false,
+          hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 6, w - 12, h - 6)
+        });
+      } else if (kind === 'SKITTER_BOT') {
+        // Enemigo terrestre rápido que avanza hacia el jugador
+        const w = 46;
+        const h = 36;
+        const y = baseFloorY - h;
+        this.obstacles.push({
+          kind,
+          lane: targetLane,
+          x: spawnX,
+          y,
+          w,
+          h,
+          speedMult: 1.32,
+          color: 0xf43f5e,
+          accent: 0xfef08a,
+          hasCollided: false,
+          hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 6, w - 12, h - 6)
+        });
+      } else if (kind === 'WAVE_DRONE') {
+        // Enemigo aéreo con oscilación vertical sinusoidal
+        const w = 54;
+        const h = 30;
+        const baseY = baseFloorY - 68;
+        this.obstacles.push({
+          kind,
+          lane: targetLane,
+          x: spawnX,
+          y: baseY,
+          baseY,
+          w,
+          h,
+          speedMult: 1.15,
+          waveAmp: 26,
+          waveFreq: 5.2,
+          phase: Math.random() * Math.PI * 2,
+          color: 0x10b981,
+          accent: 0xa7f3d0,
+          hasCollided: false,
+          hitbox: new Phaser.Geom.Rectangle(spawnX + 6, baseY + 5, w - 12, h - 10)
+        });
+      } else if (kind === 'JUMPER_MECH') {
+        // Enemigo mecánico que realiza saltos periódicos sobre su carril
+        const w = 44;
+        const h = 48;
+        const groundY = baseFloorY - h;
+        this.obstacles.push({
+          kind,
+          lane: targetLane,
+          x: spawnX,
+          y: groundY,
+          groundY,
+          vy: 0,
+          jumpCooldown: 0.4 + Math.random() * 0.5,
+          w,
+          h,
+          speedMult: 1.1,
+          color: 0xeab308,
+          accent: 0xef4444,
+          hasCollided: false,
+          hitbox: new Phaser.Geom.Rectangle(spawnX + 6, groundY + 6, w - 12, h - 6)
         });
       } else {
         const w = 62;
@@ -1061,8 +1161,27 @@ window.NeonRunnerCreateScenes = function (dependencies) {
 
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
         const obs = this.obstacles[i];
-        obs.x -= this.worldSpeed * dt;
+        const moveMult = obs.speedMult || 1;
+        obs.x -= this.worldSpeed * moveMult * dt;
+
+        if (obs.kind === 'WAVE_DRONE') {
+          obs.y = obs.baseY + Math.sin(this.animTime * obs.waveFreq + obs.phase) * obs.waveAmp;
+        } else if (obs.kind === 'JUMPER_MECH') {
+          obs.jumpCooldown -= dt;
+          if (obs.y >= obs.groundY && obs.jumpCooldown <= 0) {
+            obs.vy = -490;
+            obs.jumpCooldown = 1.15 + Math.random() * 0.45;
+          }
+          obs.vy += GAME_CONFIG.GRAVITY * 0.72 * dt;
+          obs.y += obs.vy * dt;
+          if (obs.y >= obs.groundY) {
+            obs.y = obs.groundY;
+            obs.vy = 0;
+          }
+        }
+
         obs.hitbox.x = obs.x + (obs.w - obs.hitbox.width) / 2;
+        obs.hitbox.y = obs.y + (obs.h - obs.hitbox.height) / 2;
 
         if (obs.x + obs.w < -60) {
           this.obstacles.splice(i, 1);
@@ -1322,6 +1441,56 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           }
           eg.fillStyle(0x090d16, 1);
           eg.fillCircle(cx, cy, 8);
+        } else if (obs.kind === 'LASER_GATE') {
+          eg.fillStyle(0x1e1b4b, 1);
+          eg.fillRoundedRect(obs.x, obs.y, 12, obs.h, 4);
+          eg.fillRoundedRect(obs.x + obs.w - 12, obs.y, 12, obs.h, 4);
+          const pulseAlpha = 0.65 + 0.35 * Math.sin(this.animTime * 22);
+          eg.fillStyle(obs.color, pulseAlpha);
+          eg.fillRect(obs.x + 10, obs.y + 8, obs.w - 20, 7);
+          eg.fillRect(obs.x + 10, obs.y + 21, obs.w - 20, 7);
+          eg.fillStyle(obs.accent, 1);
+          eg.fillRect(obs.x + 10, obs.y + 10, obs.w - 20, 2);
+        } else if (obs.kind === 'SHOCK_PYLON') {
+          eg.fillStyle(0x0f172a, 1);
+          eg.fillRoundedRect(obs.x + 4, obs.y, obs.w - 8, obs.h, 6);
+          eg.lineStyle(2, obs.color, 1);
+          eg.strokeRoundedRect(obs.x + 4, obs.y, obs.w - 8, obs.h, 6);
+          const sparkY = obs.y + 14 + ((this.animTime * 90) % (obs.h - 24));
+          eg.fillStyle(obs.accent, 1);
+          eg.fillCircle(obs.x + obs.w / 2, obs.y + 10, 6);
+          eg.fillRect(obs.x + 8, sparkY, obs.w - 16, 4);
+        } else if (obs.kind === 'SKITTER_BOT') {
+          eg.fillStyle(obs.color, 1);
+          eg.fillRoundedRect(obs.x + 4, obs.y + 4, obs.w - 8, obs.h - 10, 8);
+          eg.fillStyle(0x090d16, 1);
+          eg.fillRect(obs.x + 8, obs.y + 11, 14, 7);
+          eg.fillStyle(obs.accent, 1);
+          eg.fillCircle(obs.x + 13, obs.y + 14, 3);
+          const legOffset = Math.sin(this.animTime * 26) * 4;
+          eg.lineStyle(3, obs.accent, 1);
+          eg.lineBetween(obs.x + 12, obs.y + obs.h - 6, obs.x + 8 + legOffset, obs.y + obs.h);
+          eg.lineBetween(obs.x + obs.w - 12, obs.y + obs.h - 6, obs.x + obs.w - 8 - legOffset, obs.y + obs.h);
+        } else if (obs.kind === 'WAVE_DRONE') {
+          eg.fillStyle(obs.color, 1);
+          eg.fillRoundedRect(obs.x + 6, obs.y + 6, obs.w - 12, obs.h - 8, 9);
+          const rotorW = 16 + Math.cos(this.animTime * 30) * 6;
+          eg.fillStyle(obs.accent, 1);
+          eg.fillRect(obs.x + obs.w / 2 - rotorW / 2, obs.y, rotorW, 4);
+          eg.fillStyle(0x064e3b, 1);
+          eg.fillCircle(obs.x + 16, obs.y + 17, 5);
+          eg.fillStyle(0xfef08a, 1);
+          eg.fillCircle(obs.x + 15, obs.y + 17, 2.5);
+        } else if (obs.kind === 'JUMPER_MECH') {
+          eg.fillStyle(obs.color, 1);
+          eg.fillRoundedRect(obs.x + 5, obs.y + 4, obs.w - 10, obs.h - 12, 8);
+          eg.fillStyle(0x090d16, 1);
+          eg.fillRect(obs.x + 9, obs.y + 12, 16, 8);
+          eg.fillStyle(obs.accent, 1);
+          eg.fillCircle(obs.x + 14, obs.y + 16, 3.5);
+          eg.fillStyle(0x94a3b8, 1);
+          eg.fillRect(obs.x + 10, obs.y + obs.h - 8, 8, 8);
+          eg.fillRect(obs.x + obs.w - 18, obs.y + obs.h - 8, 8, 8);
         } else {
           eg.fillStyle(obs.color, 1);
           eg.fillRoundedRect(obs.x, obs.y, obs.w, obs.h, 6);
