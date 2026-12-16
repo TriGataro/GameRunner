@@ -22,7 +22,8 @@
     JUMP_FORCE_DOUBLE: -700,
     BASE_SPEED: 440,
     MAX_SPEED: 980,
-    POINTS_PER_LEVEL: 900
+    POINTS_PER_LEVEL: 900,
+    STARTING_LIVES: 3
   };
 
   const SPAWN_SPACING = {
@@ -48,7 +49,7 @@
   const AppState = {
     score: 0,
     coins: 0,
-    lives: 5,
+    lives: GAME_CONFIG.STARTING_LIVES,
     highScore: 0,
     level: 1,
     currentZone: 'CALLE',

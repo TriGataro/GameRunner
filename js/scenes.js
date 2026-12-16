@@ -78,7 +78,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           width / 2,
           311,
           '▲ SALTA para subir · ▼ BAJA al túnel\n' +
-          'Empiezas con 5 vidas\n' +
+          `Empiezas con ${GAME_CONFIG.STARTING_LIVES} vidas\n` +
           'Gana 1 vida cada 100 monedas\n' +
           'Recoge vidas extra y esquiva obstáculos',
           {
@@ -136,7 +136,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
     init() {
       AppState.score = 0;
       AppState.coins = 0;
-      AppState.lives = 5;
+      AppState.lives = GAME_CONFIG.STARTING_LIVES;
       AppState.level = 1;
       AppState.currentZone = 'CALLE';
       AppState.keyboardInput.jumpPressed = false;
@@ -490,9 +490,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         h: 16
       });
 
-      const coinCount = Math.max(5, Math.floor(deckWidth / 150));
+      const coinCount = Math.max(6, Math.floor(deckWidth / 220));
       for (let i = 0; i < coinCount; i++) {
-        const cx = platformX + 45 + i * 110;
+        const cx = platformX + 45 + i * 170;
         const cy = LANE_Y.UPPER - 34;
         this.collectibles.push({
           kind: 'COIN',
@@ -538,9 +538,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         used: false
       });
 
-      const tunnelCoinCount = Math.max(5, Math.floor(tunnelLen / 200));
+      const tunnelCoinCount = Math.max(4, Math.floor(tunnelLen / 280));
       for (let i = 0; i < tunnelCoinCount; i++) {
-        const cx = spawnX + rampW + 55 + i * 140;
+        const cx = spawnX + rampW + 55 + i * 180;
         const cy = LANE_Y.UNDERGROUND - 34;
         this.collectibles.push({
           kind: 'COIN',
@@ -603,6 +603,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
 
       const types = [
         'BARRIER',
+        'HIGH_DRONE',
         'HIGH_DRONE',
         'HIGH_DRONE',
         'SPIKE_TRIO',
@@ -699,8 +700,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const collectibleClearance = SPAWN_SPACING.COLLECTIBLE_CLEARANCE;
       const roll = Math.random();
 
-      if (roll < 0.45) {
-        const count = 2 + Math.floor(Math.random() * 3);
+      if (roll < 0.3) {
+        const count = 2 + Math.floor(Math.random() * 2);
         const arcHeight = Math.random() > 0.45 ? 110 : 40;
         const coinPositions = Array.from({ length: count }, (_, i) => {
           const arcOffset = arcHeight > 60 ? Math.sin((i / (count - 1)) * Math.PI) * 50 : 0;
@@ -738,7 +739,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         ) return;
 
         const prizeTypes = ['SHIELD', 'DOUBLE_SCORE', 'MAGNET'];
-        const prize = Math.random() < 0.05
+        const prize = Math.random() < 0.03
           ? 'EXTRA_LIFE'
           : prizeTypes[Math.floor(Math.random() * prizeTypes.length)];
         const colors = {
