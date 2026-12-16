@@ -459,6 +459,10 @@ body {
     display: grid;
   }
 
+  .site-footer {
+    margin-top: 18px;
+  }
+
   .page-wrapper {
     padding: 6px 8px 10px;
     gap: 6px;
