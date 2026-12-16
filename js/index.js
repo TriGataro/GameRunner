@@ -344,11 +344,20 @@
       DOM.vBtnJump.addEventListener('pointerdown', triggerJump);
     }
 
+    const isActivelyPlaying = () => {
+      if (!gameInstance || !gameInstance.scene) return false;
+      const runner = gameInstance.scene.getScene('RunnerScene');
+      return Boolean(runner && runner.scene.isActive() && !runner.isPaused && !runner.isGameOver);
+    };
+
     const syncRotationLayout = () => {
       AppState.virtualInput.down = false;
+      if (isActivelyPlaying()) {
+        return;
+      }
       if (gameInstance && gameInstance.scale) {
         window.requestAnimationFrame(() => {
-          if (gameInstance && gameInstance.scale) {
+          if (gameInstance && gameInstance.scale && !isActivelyPlaying()) {
             gameInstance.scale.refresh();
           }
         });

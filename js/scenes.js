@@ -145,9 +145,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       this.worldSpeed = GAME_CONFIG.BASE_SPEED;
       this.isPaused = false;
       this.isGameOver = false;
-      this.spawnTimer = 0.8;
+      this.spawnTimer = 0.45;
       this.rampTimer = 2.6;
-      this.collectibleTimer = 0.55;
+      this.collectibleTimer = 1.9;
       this.gridOffset = 0;
       this.animTime = 0;
       this.gamepadJumpLock = false;
@@ -490,9 +490,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         h: 16
       });
 
-      const coinCount = Math.max(6, Math.floor(deckWidth / 220));
+      const coinCount = Math.max(2, Math.floor(deckWidth / 460));
       for (let i = 0; i < coinCount; i++) {
-        const cx = platformX + 45 + i * 170;
+        const cx = platformX + 120 + i * 380;
         const cy = LANE_Y.UPPER - 34;
         this.collectibles.push({
           kind: 'COIN',
@@ -538,9 +538,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         used: false
       });
 
-      const tunnelCoinCount = Math.max(4, Math.floor(tunnelLen / 280));
+      const tunnelCoinCount = Math.max(2, Math.floor(tunnelLen / 520));
       for (let i = 0; i < tunnelCoinCount; i++) {
-        const cx = spawnX + rampW + 55 + i * 180;
+        const cx = spawnX + rampW + 130 + i * 400;
         const cy = LANE_Y.UNDERGROUND - 34;
         this.collectibles.push({
           kind: 'COIN',
@@ -800,8 +800,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const collectibleClearance = SPAWN_SPACING.COLLECTIBLE_CLEARANCE;
       const roll = Math.random();
 
-      if (roll < 0.3) {
-        const count = 2 + Math.floor(Math.random() * 2);
+      if (roll < 0.14) {
+        const count = 1 + Math.floor(Math.random() * 2);
         const arcHeight = Math.random() > 0.45 ? 110 : 40;
         const coinPositions = Array.from({ length: count }, (_, i) => {
           const arcOffset = arcHeight > 60 ? Math.sin((i / (count - 1)) * Math.PI) * 50 : 0;
@@ -1136,14 +1136,14 @@ window.NeonRunnerCreateScenes = function (dependencies) {
 
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        this.spawnObstacle();
+        const spawned = this.spawnObstacle();
         const minSpacingInterval =
           (SPAWN_SPACING.OBSTACLE_GAP + SPAWN_SPACING.OBSTACLE_WIDTH) / this.worldSpeed;
         const interval = Math.max(
           minSpacingInterval,
-          0.95 - this.worldSpeed / 1700
+          0.62 - this.worldSpeed / 2200
         );
-        this.spawnTimer = interval + Math.random() * 0.06;
+        this.spawnTimer = spawned ? interval + Math.random() * 0.05 : 0.12;
       }
 
       this.rampTimer -= dt;
@@ -1156,7 +1156,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       this.collectibleTimer -= dt;
       if (this.collectibleTimer <= 0) {
         this.spawnCollectibles();
-        this.collectibleTimer = 1.2 + Math.random() * 0.85;
+        this.collectibleTimer = 2.6 + Math.random() * 1.4;
       }
 
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
