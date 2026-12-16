@@ -145,13 +145,17 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       this.worldSpeed = GAME_CONFIG.BASE_SPEED;
       this.isPaused = false;
       this.isGameOver = false;
-      this.spawnTimer = 0.45;
+      this.spawnTimer = 1.15;
       this.rampTimer = 2.6;
       this.collectibleTimer = 1.9;
       this.gridOffset = 0;
       this.animTime = 0;
       this.gamepadJumpLock = false;
       this.debugHitboxes = false;
+
+      this.jumpBufferTimer = 0;
+      this.coyoteTimer = 0;
+      this.hitStopTimer = 0;
 
       this.hasShield = false;
       this.doubleScoreTimer = 0;
@@ -382,8 +386,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       });
     }
 
-    attemptJump() {
-      if (this.isPaused || this.isGameOver || this.rampTransition) return;
+    attemptJump(fromBuffer = false) {
+      if (this.isPaused || this.isGameOver || this.rampTransition) return false;
 
       if (this.player.lane === 'UNDERGROUND' && this.player.jumpsUsed === 0) {
         this.player.lane = 'STREET';
@@ -391,10 +395,25 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         this.player.vy = GAME_CONFIG.JUMP_FORCE_PRIMARY * 0.82;
         this.player.jumpsUsed = 1;
         this.player.state = 'JUMPING';
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
         SoundFX.ramp('UP');
         this.spawnFloatingPopup(this.player.x + 24, this.player.y - 10, '▲ SALIDA A CALLE', '#38bdf8');
         this.syncPlayerHitbox();
-        return;
+        return true;
+      }
+
+      const canCoyoteJump = this.player.jumpsUsed === 0 && this.coyoteTimer > 0;
+      if (canCoyoteJump) {
+        this.player.vy = GAME_CONFIG.JUMP_FORCE_PRIMARY;
+        this.player.jumpsUsed = 1;
+        this.player.state = 'JUMPING';
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
+        this.syncPlayerHitbox();
+        SoundFX.jump(false);
+        this.spawnBurstParticles(this.player.x + 22, this.player.y + 58, 0x00e5ff, 7);
+        return true;
       }
 
       if (this.player.jumpsUsed < this.player.maxJumps) {
@@ -404,6 +423,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           : GAME_CONFIG.JUMP_FORCE_PRIMARY;
         this.player.jumpsUsed += 1;
         this.player.state = 'JUMPING';
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
         this.syncPlayerHitbox();
 
         SoundFX.jump(isDouble);
@@ -413,7 +434,13 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           isDouble ? 0xfbbf24 : 0x00e5ff,
           isDouble ? 12 : 7
         );
+        return true;
       }
+
+      if (!fromBuffer) {
+        this.jumpBufferTimer = 0.13;
+      }
+      return false;
     }
 
     readCombinedInputs() {
@@ -608,13 +635,14 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         'SPIKE_TRIO',
         'SAW_BLADE',
         'DOUBLE_BLOCK',
-        'LASER_GATE',
-        'SHOCK_PYLON',
-        'SKITTER_BOT',
-        'SKITTER_BOT',
-        'WAVE_DRONE',
-        'JUMPER_MECH'
+        'SKITTER_BOT'
       ];
+      if (AppState.level >= 2) {
+        types.push('LASER_GATE', 'SHOCK_PYLON', 'WAVE_DRONE', 'SKITTER_BOT');
+      }
+      if (AppState.level >= 3) {
+        types.push('JUMPER_MECH', 'JUMPER_MECH', 'WAVE_DRONE');
+      }
       const kind = types[Math.floor(Math.random() * types.length)];
 
       if (kind === 'BARRIER') {
@@ -755,7 +783,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           hitbox: new Phaser.Geom.Rectangle(spawnX + 6, baseY + 5, w - 12, h - 10)
         });
       } else if (kind === 'JUMPER_MECH') {
-        // Enemigo mecánico que realiza saltos periódicos sobre su carril
+        // Enemigo mecánico con telegrafía visual previa al salto
         const w = 44;
         const h = 48;
         const groundY = baseFloorY - h;
@@ -766,7 +794,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           y: groundY,
           groundY,
           vy: 0,
-          jumpCooldown: 0.4 + Math.random() * 0.5,
+          jumpCooldown: 0.45 + Math.random() * 0.45,
+          telegraphTimer: 0,
           w,
           h,
           speedMult: 1.1,
@@ -925,6 +954,10 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           if (this.hasShield) {
             this.hasShield = false;
             this.invulnFlashTimer = 1.1;
+            this.hitStopTimer = 0.045;
+            if (this.cameras && this.cameras.main) {
+              this.cameras.main.shake(140, 0.006);
+            }
             SoundFX.shieldBreak();
             this.spawnBurstParticles(this.player.x + 25, this.player.y + 30, 0x22c55e, 24);
             this.spawnFloatingPopup(this.player.x + 25, this.player.y - 15, '¡ESCUDO ROTO!', '#4ade80');
@@ -932,6 +965,10 @@ window.NeonRunnerCreateScenes = function (dependencies) {
             break;
           } else {
             SoundFX.crash();
+            this.hitStopTimer = 0.065;
+            if (this.cameras && this.cameras.main) {
+              this.cameras.main.shake(210, 0.011);
+            }
             AppState.lives = Math.max(0, AppState.lives - 1);
             this.spawnBurstParticles(this.player.x + 25, this.player.y + 30, 0xff2a85, 28);
             if (AppState.lives === 0) {
@@ -979,7 +1016,15 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       if (this.isPaused || this.isGameOver) return;
 
       const dt = Math.min(0.05, deltaMs / 1000);
+      if (this.hitStopTimer > 0) {
+        this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+        this.renderWorld();
+        return;
+      }
+
       this.animTime += dt;
+      if (this.coyoteTimer > 0) this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+      if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
 
       if (this.doubleScoreTimer > 0) this.doubleScoreTimer = Math.max(0, this.doubleScoreTimer - dt);
       if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
@@ -1103,6 +1148,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         if (!onDeck) {
           p.lane = 'STREET';
           AppState.currentZone = 'CALLE';
+          this.coyoteTimer = 0.12;
           this.spawnFloatingPopup(p.x + 20, p.y, 'DESCENSO A CALLE', '#94a3b8');
         }
       }
@@ -1122,9 +1168,13 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           p.y = floorY - 64;
           p.vy = 0;
           p.jumpsUsed = 0;
+          this.coyoteTimer = 0.11;
           p.state = wantSlide ? 'SLIDING' : 'RUNNING';
           if (wantSlide && !this.wasSlidingLastFrame) {
             SoundFX.slide();
+          }
+          if (this.jumpBufferTimer > 0) {
+            this.attemptJump(true);
           }
         } else {
           p.state = 'JUMPING';
@@ -1167,10 +1217,17 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         if (obs.kind === 'WAVE_DRONE') {
           obs.y = obs.baseY + Math.sin(this.animTime * obs.waveFreq + obs.phase) * obs.waveAmp;
         } else if (obs.kind === 'JUMPER_MECH') {
-          obs.jumpCooldown -= dt;
-          if (obs.y >= obs.groundY && obs.jumpCooldown <= 0) {
-            obs.vy = -490;
-            obs.jumpCooldown = 1.15 + Math.random() * 0.45;
+          if (obs.telegraphTimer > 0) {
+            obs.telegraphTimer = Math.max(0, obs.telegraphTimer - dt);
+            if (obs.telegraphTimer === 0) {
+              obs.vy = -490;
+              obs.jumpCooldown = 1.15 + Math.random() * 0.45;
+            }
+          } else {
+            obs.jumpCooldown -= dt;
+            if (obs.y >= obs.groundY && obs.jumpCooldown <= 0) {
+              obs.telegraphTimer = 0.26;
+            }
           }
           obs.vy += GAME_CONFIG.GRAVITY * 0.72 * dt;
           obs.y += obs.vy * dt;
@@ -1482,12 +1539,20 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           eg.fillStyle(0xfef08a, 1);
           eg.fillCircle(obs.x + 15, obs.y + 17, 2.5);
         } else if (obs.kind === 'JUMPER_MECH') {
-          eg.fillStyle(obs.color, 1);
-          eg.fillRoundedRect(obs.x + 5, obs.y + 4, obs.w - 10, obs.h - 12, 8);
+          const isPreparingJump = obs.telegraphTimer > 0;
+          const crouchOffset = isPreparingJump ? 6 : 0;
+          eg.fillStyle(isPreparingJump ? 0xffffff : obs.color, 1);
+          eg.fillRoundedRect(
+            obs.x + 5,
+            obs.y + 4 + crouchOffset,
+            obs.w - 10,
+            obs.h - 12 - crouchOffset,
+            8
+          );
           eg.fillStyle(0x090d16, 1);
-          eg.fillRect(obs.x + 9, obs.y + 12, 16, 8);
-          eg.fillStyle(obs.accent, 1);
-          eg.fillCircle(obs.x + 14, obs.y + 16, 3.5);
+          eg.fillRect(obs.x + 9, obs.y + 12 + crouchOffset, 16, 8);
+          eg.fillStyle(isPreparingJump ? 0x38bdf8 : obs.accent, 1);
+          eg.fillCircle(obs.x + 14, obs.y + 16 + crouchOffset, isPreparingJump ? 5 : 3.5);
           eg.fillStyle(0x94a3b8, 1);
           eg.fillRect(obs.x + 10, obs.y + obs.h - 8, 8, 8);
           eg.fillRect(obs.x + obs.w - 18, obs.y + obs.h - 8, 8, 8);
@@ -1520,6 +1585,12 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           eg.fillRect(p.x + 26, p.y + 14, 14, 8);
         }
 
+        // Indicador visual de doble salto disponible cuando está en el aire
+        if (p.state === 'JUMPING' && p.jumpsUsed < p.maxJumps) {
+          eg.lineStyle(2, 0xfbbf24, 0.85);
+          eg.lineBetween(p.x + 8, p.y + 68, p.x + 38, p.y + 68);
+        }
+
         if (this.hasShield) {
           eg.lineStyle(3, 0x22c55e, 0.85);
           if (p.state === 'SLIDING') {
@@ -1528,6 +1599,24 @@ window.NeonRunnerCreateScenes = function (dependencies) {
             eg.strokeRoundedRect(p.x - 6, p.y - 6, 58, 76, 14);
           }
         }
+      }
+
+      // Barras visuales de potenciadores temporales activos en la esquina superior izquierda
+      let barY = 18;
+      if (this.doubleScoreTimer > 0) {
+        const ratio = Phaser.Math.Clamp(this.doubleScoreTimer / 10, 0, 1);
+        eg.fillStyle(0x0f172a, 0.8);
+        eg.fillRoundedRect(18, barY, 150, 12, 6);
+        eg.fillStyle(0xe879f9, 0.95);
+        eg.fillRoundedRect(20, barY + 2, 146 * ratio, 8, 4);
+        barY += 18;
+      }
+      if (this.magnetTimer > 0) {
+        const ratio = Phaser.Math.Clamp(this.magnetTimer / 10, 0, 1);
+        eg.fillStyle(0x0f172a, 0.8);
+        eg.fillRoundedRect(18, barY, 150, 12, 6);
+        eg.fillStyle(0x00e5ff, 0.95);
+        eg.fillRoundedRect(20, barY + 2, 146 * ratio, 8, 4);
       }
 
       for (const pt of this.particles) {
