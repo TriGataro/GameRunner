@@ -335,11 +335,27 @@ body {
   object-fit: contain;
 }
 
+.lives-indicator {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  padding: 4px 8px;
+  border: 1px solid var(--accent-secondary);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fb7185;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .toast-banner {
   position: absolute;
   bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 8px;
   background: rgba(15, 23, 42, 0.92);
   color: #f8fafc;
   border: 1px solid var(--accent-primary);
@@ -352,7 +368,7 @@ body {
   pointer-events: none;
   transition: opacity 0.22s ease;
   z-index: 30;
-  text-align: center;
+  text-align: right;
   max-width: min(78%, 360px);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -482,6 +498,10 @@ body {
     max-width: calc(100% - 24px);
     padding: 4px 8px;
     font-size: 0.68rem;
+  }
+
+  .lives-indicator {
+    font-size: 0.7rem;
   }
 
   .instructions-card {

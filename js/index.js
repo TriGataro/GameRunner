@@ -61,6 +61,7 @@
   const AppState = {
     score: 0,
     coins: 0,
+    lives: 5,
     highScore: 0,
     level: 1,
     currentZone: 'CALLE',
@@ -85,6 +86,7 @@
     levelDisplay: document.getElementById('levelDisplay'),
     scoreDisplay: document.getElementById('scoreDisplay'),
     coinsDisplay: document.getElementById('coinsDisplay'),
+    livesDisplay: document.getElementById('livesDisplay'),
     highScoreDisplay: document.getElementById('highScoreDisplay'),
     playerStateDisplay: document.getElementById('playerStateDisplay'),
     gamepadBadge: document.getElementById('gamepadBadge'),
@@ -338,6 +340,10 @@
     }
     if (DOM.coinsDisplay) {
       DOM.coinsDisplay.textContent = String(AppState.coins).padStart(3, '0');
+    }
+    if (DOM.livesDisplay) {
+      DOM.livesDisplay.textContent = `❤️ ×${AppState.lives}`;
+      DOM.livesDisplay.setAttribute('aria-label', `Vidas restantes: ${AppState.lives}`);
     }
     if (DOM.highScoreDisplay) {
       DOM.highScoreDisplay.textContent = String(Math.floor(AppState.highScore)).padStart(5, '0');
@@ -626,6 +632,9 @@
     create() {
       const { width, height } = this.scale;
       updateHudDisplays('MENÚ');
+      const displayScale = (DOM.phaserContainer.clientWidth || width) / width;
+      const menuCopyFontSize = Phaser.Math.Clamp(Math.round(15 / displayScale), 18, 44);
+      const menuSubtitleFontSize = Phaser.Math.Clamp(Math.round(13 / displayScale), 20, 38);
 
       const g = this.add.graphics();
       g.fillGradientStyle(0x060b19, 0x0b1736, 0x131d47, 0x081126, 1);
@@ -653,7 +662,7 @@
       this.add
         .text(width / 2, 178, 'NIVEL SUPERIOR · CALLE · SUBTERRÁNEO', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: '20px',
+          fontSize: `${menuSubtitleFontSize}px`,
           fontStyle: 'bold',
           color: '#fbbf24'
         })
@@ -661,24 +670,24 @@
 
       const rulesBox = this.add.graphics();
       rulesBox.fillStyle(0x0f172a, 0.88);
-      rulesBox.fillRoundedRect(width / 2 - 330, 222, 660, 168, 16);
+      rulesBox.fillRoundedRect(width / 2 - 460, 206, 920, 210, 16);
       rulesBox.lineStyle(2, 0x00e5ff, 0.55);
-      rulesBox.strokeRoundedRect(width / 2 - 330, 222, 660, 168, 16);
+      rulesBox.strokeRoundedRect(width / 2 - 460, 206, 920, 210, 16);
 
       this.add
         .text(
           width / 2,
-          306,
-          '▲ Toma las RAMPAS ASCENDENTES para subir a pasarelas aéreas.\n' +
-          '▼ Toma las RAMPAS DESCENDENTES para entrar al túnel subterráneo.\n' +
-          '🌍 Cada nivel cambia el escenario, colores y velocidad.\n' +
-          '🛡️ Recoge Monedas, Escudos, Imanes y Cristales X2.',
+          311,
+          '▲ SALTA para subir · ▼ BAJA al túnel\n' +
+          'Empiezas con 5 vidas\n' +
+          'Gana 1 vida cada 100 monedas\n' +
+          'Recoge vidas extra y esquiva obstáculos',
           {
             fontFamily: 'system-ui, -apple-system, sans-serif',
-            fontSize: '18px',
+            fontSize: `${menuCopyFontSize}px`,
             color: '#f1f5f9',
             align: 'center',
-            lineSpacing: 9
+            lineSpacing: 5
           }
         )
         .setOrigin(0.5);
@@ -728,6 +737,7 @@
     init() {
       AppState.score = 0;
       AppState.coins = 0;
+      AppState.lives = 5;
       AppState.level = 1;
       AppState.currentZone = 'CALLE';
       AppState.keyboardInput.jumpPressed = false;
@@ -1097,49 +1107,92 @@
 
     spawnRampEvent() {
       const spawnX = GAME_CONFIG.WIDTH + 80;
+      const rampWidth = 260;
+      const clearance = 180;
+      const rampZoneStart = spawnX - clearance;
+      const rampZoneEnd = spawnX + rampWidth + clearance;
+      const blockedByObstacle = this.obstacles.some(
+        (obs) => obs.x < rampZoneEnd && obs.x + obs.w > rampZoneStart
+      );
+      const blockedByPlatform = this.upperPlatforms.some(
+        (platform) => platform.x < rampZoneEnd && platform.x + platform.w > rampZoneStart
+      );
+      if (blockedByObstacle || blockedByPlatform) return false;
+
       const createUpRamp = Math.random() > 0.45;
 
       if (createUpRamp) {
         const deckW = 360 + Math.floor(Math.random() * 240);
         this.spawnUpperDeck(spawnX, deckW, true);
-      } else {
-        const rampW = 260;
-        const tunnelLen = 420 + Math.floor(Math.random() * 220);
+        return true;
+      }
 
-        this.ramps.push({
-          kind: 'RAMP_DOWN',
-          x: spawnX,
-          w: rampW,
-          fromY: LANE_Y.STREET,
-          toY: LANE_Y.UNDERGROUND,
-          used: false
-        });
+      const rampW = rampWidth;
+      const tunnelLen = 420 + Math.floor(Math.random() * 220);
 
-        for (let i = 0; i < 4; i++) {
-          const cx = spawnX + rampW + 55 + i * 80;
-          const cy = LANE_Y.UNDERGROUND - 34;
-          this.collectibles.push({
-            kind: 'COIN',
-            x: cx,
-            y: cy,
-            radius: 12,
-            hitbox: new Phaser.Geom.Rectangle(cx - 12, cy - 12, 24, 24)
-          });
-        }
+      this.ramps.push({
+        kind: 'RAMP_DOWN',
+        x: spawnX,
+        w: rampW,
+        fromY: LANE_Y.STREET,
+        toY: LANE_Y.UNDERGROUND,
+        used: false
+      });
 
-        this.ramps.push({
-          kind: 'RAMP_SUB_EXIT',
-          x: spawnX + rampW + tunnelLen,
-          w: rampW,
-          fromY: LANE_Y.UNDERGROUND,
-          toY: LANE_Y.STREET,
-          used: false
+      for (let i = 0; i < 4; i++) {
+        const cx = spawnX + rampW + 55 + i * 80;
+        const cy = LANE_Y.UNDERGROUND - 34;
+        this.collectibles.push({
+          kind: 'COIN',
+          x: cx,
+          y: cy,
+          radius: 12,
+          hitbox: new Phaser.Geom.Rectangle(cx - 12, cy - 12, 24, 24)
         });
       }
+
+      this.ramps.push({
+        kind: 'RAMP_SUB_EXIT',
+        x: spawnX + rampW + tunnelLen,
+        w: rampW,
+        fromY: LANE_Y.UNDERGROUND,
+        toY: LANE_Y.STREET,
+        used: false
+      });
+      return true;
     }
 
     spawnObstacle() {
       const spawnX = GAME_CONFIG.WIDTH + 70;
+      const maxObstacleWidth = 70;
+      const rampClearance = 180;
+      const minObstacleGap = 420;
+      const collectibleClearance = 300;
+      const tooCloseToObstacle = this.obstacles.some(
+        (obs) => obs.x + obs.w + minObstacleGap > spawnX
+      );
+      const tooCloseToCollectible = this.collectibles.some(
+        (item) =>
+          spawnX < item.x + item.radius + collectibleClearance &&
+          spawnX + maxObstacleWidth > item.x - item.radius - collectibleClearance
+      );
+      const tooCloseToRamp = this.ramps.some(
+        (ramp) =>
+          spawnX < ramp.x + ramp.w + rampClearance &&
+          spawnX + maxObstacleWidth > ramp.x - rampClearance
+      );
+      const tooCloseToPlatform = this.upperPlatforms.some(
+        (platform) =>
+          spawnX < platform.x + platform.w + rampClearance &&
+          spawnX + maxObstacleWidth > platform.x - rampClearance
+      );
+      if (
+        tooCloseToObstacle ||
+        tooCloseToCollectible ||
+        tooCloseToRamp ||
+        tooCloseToPlatform
+      ) return false;
+
       const lanes = ['STREET'];
       if (this.upperPlatforms.some((pl) => pl.x + pl.w > spawnX - 60)) {
         lanes.push('UPPER');
@@ -1234,19 +1287,35 @@
           hitbox: new Phaser.Geom.Rectangle(spawnX + 5, y + 4, w - 10, h - 4)
         });
       }
+      return true;
     }
 
     spawnCollectibles() {
-      const spawnX = GAME_CONFIG.WIDTH + 50;
+      const spawnX = GAME_CONFIG.WIDTH + 500;
+      const collectibleClearance = 300;
       const roll = Math.random();
 
-      if (roll < 0.75) {
+      if (roll < 0.6) {
         const count = 3 + Math.floor(Math.random() * 3);
         const arcHeight = Math.random() > 0.45 ? 110 : 40;
-        for (let i = 0; i < count; i++) {
-          const cx = spawnX + i * 38;
+        const coinPositions = Array.from({ length: count }, (_, i) => {
           const arcOffset = arcHeight > 60 ? Math.sin((i / (count - 1)) * Math.PI) * 50 : 0;
-          const cy = LANE_Y.STREET - arcHeight - arcOffset;
+          return {
+            x: spawnX + i * 38,
+            y: LANE_Y.STREET - arcHeight - arcOffset
+          };
+        });
+        const overlapsObstacle = coinPositions.some(({ x }) =>
+          this.obstacles.some(
+            (obs) =>
+              x - 12 < obs.x + obs.w + collectibleClearance &&
+              x + 12 > obs.x - collectibleClearance
+          )
+        );
+        if (overlapsObstacle) return;
+
+        for (let i = 0; i < count; i++) {
+          const { x: cx, y: cy } = coinPositions[i];
           this.collectibles.push({
             kind: 'COIN',
             x: cx,
@@ -1256,12 +1325,23 @@
           });
         }
       } else {
+        if (
+          this.obstacles.some(
+            (obs) =>
+              spawnX - 16 < obs.x + obs.w + collectibleClearance &&
+              spawnX + 16 > obs.x - collectibleClearance
+          )
+        ) return;
+
         const prizeTypes = ['SHIELD', 'DOUBLE_SCORE', 'MAGNET'];
-        const prize = prizeTypes[Math.floor(Math.random() * prizeTypes.length)];
+        const prize = Math.random() < 0.15
+          ? 'EXTRA_LIFE'
+          : prizeTypes[Math.floor(Math.random() * prizeTypes.length)];
         const colors = {
           SHIELD: 0x22c55e,
           DOUBLE_SCORE: 0xe879f9,
-          MAGNET: 0x00e5ff
+          MAGNET: 0x00e5ff,
+          EXTRA_LIFE: 0xff2a85
         };
         const cy = LANE_Y.STREET - (Math.random() > 0.5 ? 120 : 48);
         this.collectibles.push({
@@ -1290,6 +1370,12 @@
             SoundFX.coin();
             this.spawnBurstParticles(item.x, item.y, 0xfacc15, 10);
             this.spawnFloatingPopup(item.x, item.y - 12, `+${gained}`, '#facc15');
+            if (AppState.coins % 100 === 0) {
+              AppState.lives += 1;
+              SoundFX.powerup();
+              this.spawnFloatingPopup(item.x, item.y - 26, '❤️ +1 VIDA', '#fb7185');
+              showToast('¡100 monedas: +1 vida!');
+            }
           } else if (item.kind === 'SHIELD') {
             this.hasShield = true;
             AppState.score += 100 * mult;
@@ -1311,6 +1397,12 @@
             this.spawnBurstParticles(item.x, item.y, 0x00e5ff, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡IMÁN DE MONEDAS!', '#38bdf8');
             showToast('¡Imán de monedas por 10 s!');
+          } else if (item.kind === 'EXTRA_LIFE') {
+            AppState.lives += 1;
+            SoundFX.powerup();
+            this.spawnBurstParticles(item.x, item.y, 0xff2a85, 22);
+            this.spawnFloatingPopup(item.x, item.y - 16, '❤️ +1 VIDA', '#fb7185');
+            showToast('¡Vida extra!');
           }
 
           this.collectibles.splice(i, 1);
@@ -1335,8 +1427,20 @@
             break;
           } else {
             SoundFX.crash();
+            AppState.lives = Math.max(0, AppState.lives - 1);
             this.spawnBurstParticles(this.player.x + 25, this.player.y + 30, 0xff2a85, 28);
-            this.handleGameOver();
+            if (AppState.lives === 0) {
+              this.handleGameOver();
+            } else {
+              this.invulnFlashTimer = 1.4;
+              this.spawnFloatingPopup(
+                this.player.x + 25,
+                this.player.y - 15,
+                `❤️ ${AppState.lives} VIDAS`,
+                '#fb7185'
+              );
+              showToast(`¡Cuidado! Quedan ${AppState.lives} vidas.`);
+            }
             break;
           }
         }
@@ -1356,7 +1460,7 @@
 
       updateHudDisplays('FIN DE PARTIDA');
 
-      this.overlayTitle.setText('¡COLISIÓN DETECTADA!');
+      this.overlayTitle.setText('¡SIN VIDAS!');
       this.overlaySubtitle.setText(
         isNewRecord
           ? `¡Nuevo récord: ${finalScore} pts · Nivel ${AppState.level}!`
@@ -1534,8 +1638,9 @@
 
       this.rampTimer -= dt;
       if (this.rampTimer <= 0) {
-        this.spawnRampEvent();
-        this.rampTimer = 4.6 + Math.random() * 2.2;
+        this.rampTimer = this.spawnRampEvent()
+          ? 4.6 + Math.random() * 2.2
+          : 0.8;
       }
 
       this.collectibleTimer -= dt;
@@ -1612,7 +1717,9 @@
         JUMPING: 'SALTANDO',
         SLIDING: 'DESLIZANDO'
       };
-      const baseLabel = stateNames[p.state] || 'CORRIENDO';
+      const baseLabel = this.isGameOver
+        ? 'FIN DE PARTIDA'
+        : stateNames[p.state] || 'CORRIENDO';
       updateHudDisplays(activeBuffs.length ? `${baseLabel} ${activeBuffs.join(' ')}` : baseLabel);
 
       this.renderWorld();
@@ -1756,6 +1863,15 @@
           eg.fillRoundedRect(item.x - 12, item.y - 12, 24, 24, 6);
           eg.fillStyle(0xff2a85, 1);
           eg.fillRect(item.x - 12, item.y - 12, 24, 7);
+        } else if (item.kind === 'EXTRA_LIFE') {
+          eg.fillStyle(0xff2a85, 0.28);
+          eg.fillCircle(item.x, item.y, item.radius + 6 + pulse);
+          eg.fillStyle(0xff2a85, 1);
+          eg.fillCircle(item.x - 5, item.y - 4, 8);
+          eg.fillCircle(item.x + 5, item.y - 4, 8);
+          eg.fillTriangle(item.x - 12, item.y, item.x + 12, item.y, item.x, item.y + 14);
+          eg.lineStyle(2, 0xffc2dc, 0.95);
+          eg.strokeCircle(item.x, item.y, item.radius);
         }
       }
 
