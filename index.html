@@ -158,8 +158,15 @@
     </footer>
   </div>
 
-  <!-- Última versión estable de Phaser 3 desde CDN oficial -->
+  <!-- Carga de Phaser 3 con respaldo automático y diagnóstico en pantalla -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.88.2/dist/phaser.min.js"></script>
+  <script>
+    if (typeof window.Phaser === 'undefined') {
+      var fallbackScript = document.createElement('script');
+      fallbackScript.src = 'https://unpkg.com/phaser@3.88.2/dist/phaser.min.js';
+      document.head.appendChild(fallbackScript);
+    }
+  </script>
   <script src="js/index.js"></script>
 </body>
 </html>

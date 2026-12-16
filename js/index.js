@@ -799,8 +799,10 @@
       };
 
       startBtn.on('pointerdown', launchGame);
-      this.input.keyboard.once('keydown-SPACE', launchGame);
-      this.input.keyboard.once('keydown-ENTER', launchGame);
+      if (this.input && this.input.keyboard) {
+        this.input.keyboard.once('keydown-SPACE', launchGame);
+        this.input.keyboard.once('keydown-ENTER', launchGame);
+      }
     }
   }
 
@@ -2046,11 +2048,38 @@
 
   function showEngineErrorFallback(reason) {
     updateHudDisplays('ERROR');
-    if (DOM.phaserContainer) {
+    if (DOM.phaserContainer && !DOM.phaserContainer.querySelector('.fallback-banner')) {
       const box = document.createElement('div');
-      box.className = 'toast-banner visible';
-      box.textContent = `No se pudo cargar el motor Phaser 3: ${reason}`;
+      box.className = 'fallback-banner';
+      box.textContent = `No se pudo iniciar el juego: ${reason}`;
       DOM.phaserContainer.appendChild(box);
+    }
+  }
+
+  function startPhaserGame() {
+    if (gameInstance) return true;
+    if (typeof window.Phaser === 'undefined') {
+      return false;
+    }
+
+    try {
+      gameInstance = new Phaser.Game({
+        type: Phaser.AUTO,
+        parent: 'phaser-game',
+        width: GAME_CONFIG.WIDTH,
+        height: GAME_CONFIG.HEIGHT,
+        backgroundColor: '#060b16',
+        scale: {
+          mode: Phaser.Scale.FIT,
+          autoCenter: Phaser.Scale.CENTER_BOTH
+        },
+        scene: [MenuScene, RunnerScene]
+      });
+      focusGameStage();
+      return true;
+    } catch (err) {
+      showEngineErrorFallback(err && err.message ? err.message : 'Error al inicializar Phaser 3.');
+      return true;
     }
   }
 
@@ -2077,26 +2106,25 @@
     setupMobileVirtualControls();
     setupNavigationButtons();
 
-    if (typeof window.Phaser === 'undefined') {
-      showEngineErrorFallback('Verifica tu conexión a internet para cargar Phaser 3 y recarga la página.');
-      return;
+    if (!startPhaserGame()) {
+      let attempts = 0;
+      const retryTimer = setInterval(() => {
+        attempts += 1;
+        if (startPhaserGame()) {
+          clearInterval(retryTimer);
+        } else if (attempts >= 20) {
+          clearInterval(retryTimer);
+          showEngineErrorFallback('No se pudo cargar Phaser 3 desde el CDN. Verifica tu conexión o recarga la página.');
+        }
+      }, 150);
     }
-
-    gameInstance = new Phaser.Game({
-      type: Phaser.AUTO,
-      parent: 'phaser-game',
-      width: GAME_CONFIG.WIDTH,
-      height: GAME_CONFIG.HEIGHT,
-      backgroundColor: '#060b16',
-      scale: {
-        mode: Phaser.Scale.FIT,
-        autoCenter: Phaser.Scale.CENTER_BOTH
-      },
-      scene: [MenuScene, RunnerScene]
-    });
-
-    focusGameStage();
   }
+
+  window.addEventListener('error', (event) => {
+    if (!gameInstance && DOM.phaserContainer) {
+      showEngineErrorFallback(event && event.message ? event.message : 'Error de ejecución en la página.');
+    }
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initApp);
