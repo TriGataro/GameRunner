@@ -51,7 +51,7 @@
 }
 
 /* ==========================================================================
-   2. RESET, BLOQUEO DE SELECCIÓN/COPIA Y PREVENCIÓN DE ZOOM EN MÓVILES
+   2. RESET Y SOPORTE LIBRE DE ROTACIÓN EN MÓVILES Y TABLETS
    ========================================================================== */
 *,
 *::before,
@@ -70,7 +70,8 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   touch-action: manipulation;
-  height: 100%;
+  min-height: 100%;
+  width: 100%;
 }
 
 body {
@@ -79,6 +80,7 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.4;
   min-height: 100dvh;
+  width: 100%;
   overflow-x: hidden;
   touch-action: manipulation;
   transition: background-color 0.25s ease, color 0.25s ease;
@@ -288,13 +290,14 @@ body {
 }
 
 /* ==========================================================================
-   5. ARENA DE JUEGO GRANDE Y CONTROLES VIRTUALES A IZQUIERDA Y DERECHA
+   5. ARENA DE JUEGO Y BARRA DE BOTONES TÁCTILES FUERA DE LA PANTALLA DEL JUEGO
    ========================================================================== */
 .arena-layout {
   width: 100%;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
+  gap: 10px;
 }
 
 .game-stage-wrapper {
@@ -310,8 +313,8 @@ body {
 
 .phaser-container {
   width: 100%;
-  height: min(72vh, 660px);
-  min-height: 320px;
+  height: min(68vh, 650px);
+  min-height: 260px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -351,100 +354,74 @@ body {
   opacity: 1;
 }
 
-/* Controles táctiles superpuestos a izquierda y derecha para máximo aprovechamiento de pantalla */
-.touch-side {
+/* Barra externa de botones táctiles: NUNCA se superpone sobre la pantalla del juego */
+.touch-action-bar {
   display: none;
-  position: absolute;
-  bottom: 14px;
-  z-index: 25;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.touch-left {
-  left: 14px;
-}
-
-.touch-right {
-  right: 14px;
-  gap: 10px;
-}
-
-.joystick-base {
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
-  border: 2.5px solid rgba(0, 229, 255, 0.78);
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  touch-action: none;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-}
-
-.joystick-stick {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: rgba(0, 229, 255, 0.88);
-  box-shadow: 0 0 16px rgba(0, 229, 255, 0.65);
-  position: absolute;
-  pointer-events: none;
-  transition: transform 0.04s linear;
-}
-
-.touch-hint {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #e2e8f0;
-  text-shadow: 0 1px 4px #000000;
-  background: rgba(7, 11, 20, 0.55);
-  padding: 2px 7px;
-  border-radius: 6px;
+  width: 100%;
+  max-width: 1180px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 8px 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .virtual-action-btn {
-  width: 104px;
-  height: 66px;
-  border-radius: 16px;
-  border: 2.5px solid var(--border-color);
-  background: rgba(15, 23, 42, 0.62);
-  backdrop-filter: blur(4px);
-  color: #f8fafc;
+  min-height: 54px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 2px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
   font-weight: 800;
   font-size: 0.78rem;
-  line-height: 1.2;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   cursor: pointer;
-  touch-action: none;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  touch-action: manipulation;
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.virtual-action-btn.move-btn {
+  border-color: rgba(148, 163, 184, 0.65);
+  color: var(--text-primary);
 }
 
 .virtual-action-btn.jump-btn {
-  border-color: rgba(0, 229, 255, 0.85);
-  color: #38bdf8;
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
 }
 
 .virtual-action-btn.slide-btn {
-  border-color: rgba(255, 42, 133, 0.85);
-  color: #fb7185;
+  border-color: var(--accent-secondary);
+  color: var(--accent-secondary);
 }
 
-.virtual-action-btn:active {
-  transform: scale(0.93);
-  background: rgba(30, 41, 59, 0.88);
+.virtual-action-btn:active,
+.virtual-action-btn.is-pressed {
+  transform: scale(0.95);
+  background: var(--accent-primary);
+  color: var(--btn-text-dark);
+  border-color: var(--accent-primary);
+}
+
+.virtual-action-btn.slide-btn:active,
+.virtual-action-btn.slide-btn.is-pressed {
+  background: var(--accent-secondary);
+  color: #ffffff;
+  border-color: var(--accent-secondary);
 }
 
 /* ==========================================================================
    6. ADAPTACIÓN RESPONSIVE PARA CELULARES Y TABLETS (VERTICAL Y HORIZONTAL)
    ========================================================================== */
-@media (max-width: 960px), (pointer: coarse) {
-  .touch-side {
-    display: flex;
+@media (max-width: 1024px), (pointer: coarse) {
+  .touch-action-bar {
+    display: grid;
   }
 
   .page-wrapper {
@@ -478,8 +455,8 @@ body {
   }
 
   .phaser-container {
-    height: 66dvh;
-    min-height: 290px;
+    height: min(56dvh, 520px);
+    min-height: 220px;
   }
 
   .instructions-card {
@@ -487,11 +464,11 @@ body {
   }
 }
 
-/* Celular en modo horizontal (landscape): lienzo casi a pantalla completa */
-@media (max-height: 540px) and (orientation: landscape) {
+/* Orientación horizontal en celulares y tablets */
+@media (orientation: landscape) and (max-height: 600px) {
   .page-wrapper {
-    padding: 4px 6px;
-    gap: 4px;
+    padding: 4px 8px 6px;
+    gap: 5px;
   }
 
   .site-header .brand-kicker,
@@ -503,32 +480,22 @@ body {
 
   .site-header,
   .hud-toolbar {
-    padding: 4px 8px;
+    padding: 4px 10px;
     border-radius: 8px;
   }
 
   .phaser-container {
-    height: calc(100dvh - 88px);
-    min-height: 220px;
+    height: calc(100dvh - 134px);
+    min-height: 170px;
   }
 
-  .touch-side {
-    bottom: 8px;
-  }
-
-  .joystick-base {
-    width: 94px;
-    height: 94px;
-  }
-
-  .joystick-stick {
-    width: 40px;
-    height: 40px;
+  .touch-action-bar {
+    padding: 5px 8px;
+    gap: 6px;
   }
 
   .virtual-action-btn {
-    width: 88px;
-    height: 54px;
+    min-height: 44px;
     font-size: 0.72rem;
   }
 }
@@ -541,22 +508,12 @@ body {
   }
 
   .phaser-container {
-    height: 62dvh;
-  }
-
-  .joystick-base {
-    width: 98px;
-    height: 98px;
-  }
-
-  .joystick-stick {
-    width: 42px;
-    height: 42px;
+    height: min(54dvh, 420px);
+    min-height: 200px;
   }
 
   .virtual-action-btn {
-    width: 92px;
-    height: 60px;
+    min-height: 50px;
     font-size: 0.72rem;
   }
 }

@@ -3,7 +3,9 @@
  * NEON RUNNER — ENDLESS RUNNER EN PHASER 3
  * Autor: Trigataro (https://trigataro.github.io/PersonalProyects/)
  * Características:
- *  - Escenario ampliado y responsive para celulares (vertical/horizontal) y PC.
+ *  - Escenario ampliado y responsive con rotación libre en celulares y tablets.
+ *  - Botones táctiles externos sin superponer la pantalla del juego (sin joystick).
+ *  - Sonidos sintetizados mejorados con capas armónicas, sub-bajo y ruido filtrado.
  *  - Tres alturas de recorrido: Nivel Superior (elevado), Calle y Subterráneo.
  *  - Rampas ascendentes para subir al nivel superior y rampas descendentes
  *    para bajar al subterráneo.
@@ -158,8 +160,8 @@
     restartBtn: document.getElementById('restartBtn'),
     brandLogoLink: document.getElementById('brandLogoLink'),
     toastMessage: document.getElementById('toastMessage'),
-    joystickBase: document.getElementById('virtualJoystickBase'),
-    joystickStick: document.getElementById('virtualJoystickStick'),
+    vBtnLeft: document.getElementById('vBtnLeft'),
+    vBtnRight: document.getElementById('vBtnRight'),
     vBtnJump: document.getElementById('vBtnJump'),
     vBtnSlide: document.getElementById('vBtnSlide')
   };
@@ -168,10 +170,11 @@
   let toastTimeout = null;
 
   // ==========================================================================
-  // 2. MOTOR DE AUDIO SINTETIZADO (WEB AUDIO API SIN ARCHIVOS EXTERNOS)
+  // 2. MOTOR DE AUDIO SINTETIZADO MEJORADO (WEB AUDIO API)
   // ==========================================================================
   const SoundFX = (() => {
     let ctx = null;
+    let noiseBuffer = null;
     let bgmTimer = null;
     let stepIndex = 0;
     let isBgmRunning = false;
@@ -191,10 +194,20 @@
       if (ctx && ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }
+      if (ctx && !noiseBuffer) {
+        const sampleRate = ctx.sampleRate;
+        const length = Math.floor(sampleRate * 0.8);
+        const buffer = ctx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        noiseBuffer = buffer;
+      }
       return ctx;
     }
 
-    function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.12, delay = 0) {
+    function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.12, delay = 0, filterFreq = null) {
       if (!AppState.soundEnabled) return;
       const audio = ensureContext();
       if (!audio) return;
@@ -210,36 +223,82 @@
       }
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
 
-      osc.connect(gain);
-      gain.connect(audio.destination);
+      if (filterFreq) {
+        const biquad = audio.createBiquadFilter();
+        biquad.type = 'lowpass';
+        biquad.frequency.setValueAtTime(filterFreq, now);
+        osc.connect(biquad);
+        biquad.connect(gain);
+      } else {
+        osc.connect(gain);
+      }
 
+      gain.connect(audio.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
+    }
+
+    function playFilteredNoise(duration, filterStart, filterEnd, volume = 0.16, delay = 0, qValue = 2.2) {
+      if (!AppState.soundEnabled) return;
+      const audio = ensureContext();
+      if (!audio || !noiseBuffer) return;
+
+      const now = audio.currentTime + delay;
+      const src = audio.createBufferSource();
+      src.buffer = noiseBuffer;
+
+      const filter = audio.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(qValue, now);
+      filter.frequency.setValueAtTime(filterStart, now);
+      if (filterEnd && filterEnd !== filterStart) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, filterEnd), now + duration);
+      }
+
+      const gain = audio.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(audio.destination);
+
+      src.start(now);
+      src.stop(now + duration + 0.02);
     }
 
     return {
       unlock() {
         ensureContext();
       },
+      // Impulso de salto nítido con golpe grave inicial + barrido armónico
       jump(isDouble = false) {
         if (isDouble) {
-          playTone(360, 740, 0.16, 'triangle', 0.14);
-          playTone(540, 960, 0.14, 'sine', 0.1, 0.05);
+          playTone(170, 95, 0.08, 'sine', 0.14, 0, 500);
+          playTone(420, 920, 0.18, 'triangle', 0.15, 0.01, 2800);
+          playTone(630, 1280, 0.15, 'sine', 0.11, 0.04, 3400);
+          playFilteredNoise(0.09, 1400, 2900, 0.06, 0.01, 1.8);
         } else {
-          playTone(220, 520, 0.15, 'square', 0.1);
+          playTone(145, 72, 0.09, 'sine', 0.16, 0, 420);
+          playTone(250, 620, 0.16, 'triangle', 0.14, 0.01, 2200);
+          playTone(500, 920, 0.11, 'sine', 0.07, 0.02, 2600);
         }
       },
       slide() {
-        playTone(280, 95, 0.18, 'sawtooth', 0.09);
+        playTone(260, 88, 0.2, 'triangle', 0.1, 0, 900);
+        playFilteredNoise(0.22, 1800, 420, 0.11, 0, 1.5);
       },
       ramp(direction) {
         if (direction === 'UP') {
-          playTone(320, 680, 0.22, 'triangle', 0.11);
+          playTone(300, 620, 0.14, 'triangle', 0.12, 0, 2400);
+          playTone(450, 880, 0.18, 'sine', 0.11, 0.07, 3000);
         } else {
-          playTone(460, 170, 0.22, 'triangle', 0.11);
+          playTone(480, 210, 0.15, 'triangle', 0.12, 0, 1800);
+          playTone(310, 120, 0.2, 'sine', 0.11, 0.07, 1200);
         }
       },
       levelUp() {
@@ -256,12 +315,18 @@
         playTone(440, 880, 0.12, 'triangle', 0.14, 0.08);
         playTone(660, 1320, 0.2, 'sine', 0.14, 0.16);
       },
+      // Ruptura de escudo con chasquido metálico y descarga
       shieldBreak() {
-        playTone(520, 140, 0.26, 'sawtooth', 0.16);
+        playFilteredNoise(0.24, 2600, 380, 0.2, 0, 1.6);
+        playTone(640, 150, 0.24, 'sawtooth', 0.14, 0, 1700);
+        playTone(320, 85, 0.28, 'triangle', 0.15, 0.03, 900);
       },
+      // Colisión contundente con golpe sub-grave, crujido y caída armónica
       crash() {
-        playTone(190, 42, 0.42, 'sawtooth', 0.18);
-        playTone(120, 35, 0.45, 'square', 0.14, 0.04);
+        playTone(135, 34, 0.36, 'sine', 0.26, 0, 320);
+        playFilteredNoise(0.32, 1600, 160, 0.24, 0, 1.2);
+        playTone(210, 48, 0.38, 'sawtooth', 0.16, 0.01, 1100);
+        playTone(95, 30, 0.44, 'square', 0.11, 0.04, 480);
       },
       startMusic() {
         if (isBgmRunning) return;
@@ -481,6 +546,9 @@
       AppState.keyboardInput.right = false;
       AppState.keyboardInput.up = false;
       AppState.keyboardInput.down = false;
+      AppState.virtualInput.left = false;
+      AppState.virtualInput.right = false;
+      AppState.virtualInput.down = false;
     });
   }
 
@@ -536,7 +604,7 @@
   }
 
   // ==========================================================================
-  // 4. DETECCIÓN DE JOYSTICK FÍSICO Y CONTROLES VIRTUALES TÁCTILES
+  // 4. DETECCIÓN DE JOYSTICK FÍSICO Y BOTONES TÁCTILES EXTERNOS
   // ==========================================================================
   function updateGamepadStatus(connected, name = '') {
     AppState.gamepadConnected = connected;
@@ -575,118 +643,59 @@
     }
   }
 
+  function bindHoldButton(btn, inputKey) {
+    if (!btn) return;
+
+    const press = (e) => {
+      e.preventDefault();
+      SoundFX.unlock();
+      AppState.virtualInput[inputKey] = true;
+      btn.classList.add('is-pressed');
+    };
+
+    const release = (e) => {
+      if (e) e.preventDefault();
+      AppState.virtualInput[inputKey] = false;
+      btn.classList.remove('is-pressed');
+    };
+
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+  }
+
   function setupMobileVirtualControls() {
-    if (DOM.joystickBase && DOM.joystickStick) {
-      let activeTouchId = null;
-      const maxRadius = 34;
-
-      const resetJoystick = () => {
-        activeTouchId = null;
-        DOM.joystickStick.style.transform = 'translate(0px, 0px)';
-        AppState.virtualInput.left = false;
-        AppState.virtualInput.right = false;
-        AppState.virtualInput.down = false;
-        AppState.virtualInput.up = false;
-      };
-
-      const handleJoystickMove = (clientX, clientY) => {
-        const rect = DOM.joystickBase.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-
-        let dx = clientX - centerX;
-        let dy = clientY - centerY;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist > maxRadius) {
-          dx = (dx / dist) * maxRadius;
-          dy = (dy / dist) * maxRadius;
-        }
-
-        DOM.joystickStick.style.transform = `translate(${dx}px, ${dy}px)`;
-
-        AppState.virtualInput.left = dx < -11;
-        AppState.virtualInput.right = dx > 11;
-        AppState.virtualInput.down = dy > 14;
-
-        if (dy < -18) {
-          if (!AppState.virtualInput.up) {
-            AppState.virtualInput.jumpPressed = true;
-          }
-          AppState.virtualInput.up = true;
-        } else {
-          AppState.virtualInput.up = false;
-        }
-      };
-
-      DOM.joystickBase.addEventListener(
-        'touchstart',
-        (e) => {
-          e.preventDefault();
-          SoundFX.unlock();
-          if (activeTouchId === null && e.changedTouches.length > 0) {
-            const touch = e.changedTouches[0];
-            activeTouchId = touch.identifier;
-            handleJoystickMove(touch.clientX, touch.clientY);
-          }
-        },
-        { passive: false }
-      );
-
-      DOM.joystickBase.addEventListener(
-        'touchmove',
-        (e) => {
-          e.preventDefault();
-          for (const touch of e.changedTouches) {
-            if (touch.identifier === activeTouchId) {
-              handleJoystickMove(touch.clientX, touch.clientY);
-              break;
-            }
-          }
-        },
-        { passive: false }
-      );
-
-      const onTouchEnd = (e) => {
-        for (const touch of e.changedTouches) {
-          if (touch.identifier === activeTouchId) {
-            resetJoystick();
-            break;
-          }
-        }
-      };
-
-      DOM.joystickBase.addEventListener('touchend', onTouchEnd);
-      DOM.joystickBase.addEventListener('touchcancel', onTouchEnd);
-    }
+    bindHoldButton(DOM.vBtnLeft, 'left');
+    bindHoldButton(DOM.vBtnRight, 'right');
+    bindHoldButton(DOM.vBtnSlide, 'down');
 
     if (DOM.vBtnJump) {
       const triggerJump = (e) => {
         e.preventDefault();
         SoundFX.unlock();
         AppState.virtualInput.jumpPressed = true;
+        DOM.vBtnJump.classList.add('is-pressed');
+        setTimeout(() => DOM.vBtnJump.classList.remove('is-pressed'), 120);
       };
-      DOM.vBtnJump.addEventListener('touchstart', triggerJump, { passive: false });
-      DOM.vBtnJump.addEventListener('mousedown', triggerJump);
+      DOM.vBtnJump.addEventListener('pointerdown', triggerJump);
     }
 
-    if (DOM.vBtnSlide) {
-      const startSlide = (e) => {
-        e.preventDefault();
-        SoundFX.unlock();
-        AppState.virtualInput.down = true;
-      };
-      const endSlide = (e) => {
-        e.preventDefault();
-        AppState.virtualInput.down = false;
-      };
-      DOM.vBtnSlide.addEventListener('touchstart', startSlide, { passive: false });
-      DOM.vBtnSlide.addEventListener('touchend', endSlide, { passive: false });
-      DOM.vBtnSlide.addEventListener('touchcancel', endSlide);
-      DOM.vBtnSlide.addEventListener('mousedown', startSlide);
-      DOM.vBtnSlide.addEventListener('mouseup', endSlide);
-      DOM.vBtnSlide.addEventListener('mouseleave', endSlide);
-    }
+    const handleOrientationChange = () => {
+      AppState.virtualInput.left = false;
+      AppState.virtualInput.right = false;
+      AppState.virtualInput.down = false;
+      if (gameInstance && gameInstance.scale) {
+        gameInstance.scale.refresh();
+      }
+    };
+
+    window.addEventListener('orientationchange', handleOrientationChange);
+    window.addEventListener('resize', () => {
+      if (gameInstance && gameInstance.scale) {
+        gameInstance.scale.refresh();
+      }
+    });
   }
 
   // ==========================================================================
@@ -743,9 +752,12 @@
         .text(
           width / 2,
           306,
-          '▲ Toma las RAMPAS ASCENDENTES para subir a pasarelas aéreas.\n' +
-          '▼ Toma las RAMPAS DESCENDENTES para entrar al túnel subterráneo.\n' +
-          '🌍 Cada nivel cambia el escenario, colores y velocidad.\n' +
+          '▲ Toma las RAMPAS ASCENDENTES para subir a pasarelas aéreas.
+' +
+          '▼ Toma las RAMPAS DESCENDENTES para entrar al túnel subterráneo.
+' +
+          '🌍 Cada nivel cambia el escenario, colores y velocidad.
+' +
           '🛡️ Recoge Monedas, Escudos, Imanes y Cristales X2.',
           {
             fontFamily: 'system-ui, -apple-system, sans-serif',
