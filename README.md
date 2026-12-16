@@ -1,1 +1,1 @@
-(Runner)[https://trigataro.github.io/GameRunner/]
+[Runner](https://trigataro.github.io/GameRunner/)
