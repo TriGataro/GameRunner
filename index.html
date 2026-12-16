@@ -2,32 +2,46 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Neon Runner: Rampas & Niveles</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Runner // Rampas & Elevación</title>
     <link rel="stylesheet" href="styles/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
 </head>
 <body>
-    <div class="game-container">
-        <header class="hud">
-            <div class="hud-item">
-                <span class="label">ELEVACIÓN:</span>
-                <span id="elevation-display" class="value level-0">Nivel 0 (Principal)</span>
+    <main class="arcade-wrapper">
+        <header class="hud-bar">
+            <div class="hud-group">
+                <span class="hud-label">NIVEL</span>
+                <span id="hud-level" class="hud-badge lvl-0">0 // PRINCIPAL</span>
             </div>
-            <div class="hud-item">
-                <span class="label">DISTANCIA:</span>
-                <span id="score-display" class="value">0 m</span>
+            <div class="hud-group">
+                <span class="hud-label">SCORE</span>
+                <span id="hud-score" class="hud-value">00000</span>
             </div>
-            <div class="hud-item">
-                <button id="restart-btn" class="btn">Reiniciar</button>
+            <div class="hud-group">
+                <span class="hud-label">RÉCORD</span>
+                <span id="hud-high" class="hud-value">00000</span>
+            </div>
+            <div class="hud-actions">
+                <button id="btn-audio" class="cyber-btn" title="Alternar Audio">SFX: ON</button>
+                <button id="btn-share" class="cyber-btn" title="Compartir Récord">COMPARTIR</button>
             </div>
         </header>
 
-        <canvas id="gameCanvas" width="900" height="450"></canvas>
+        <section id="game-mount" class="canvas-frame"></section>
 
-        <footer class="controls-info">
-            <p><strong>Controles:</strong> [Espacio] o [Flecha Arriba] para Saltar | Sube o baja por las rampas (Rango permitido: -2 a +2 respecto al Nivel Principal)</p>
+        <footer class="controls-bar">
+            <div class="key-hints">
+                <span>[ESPACIO / ↑ / TAP] Saltar</span>
+                <span>[Z / CLICK DER] Disparo Pulso</span>
+                <span>Rango Rampas: -2 a +2</span>
+            </div>
+            <div class="touch-controls">
+                <button id="touch-jump" class="touch-btn">SALTAR</button>
+                <button id="touch-fire" class="touch-btn fire">DISPARAR</button>
+            </div>
         </footer>
-    </div>
+    </main>
 
     <script src="js/index.js"></script>
 </body>

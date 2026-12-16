@@ -1,378 +1,577 @@
 /**
- * Motor 2D con generación procedural de rampas hacia arriba y hacia abajo.
- * Restricción de elevación: [-2, +2] respecto al nivel principal (0).
- * El fondo cambia dinámicamente según el nivel de elevación actual.
+ * NEON RUNNER - Edición Rampas & Niveles de Elevación
+ * Arquitectura: Phaser 3 + Web Audio API + localStorage
+ * Reglas de terreno:
+ * - Nivel Principal (0) como eje de referencia constante.
+ * - Rampas ascendentes y descendentes entre tramos planos.
+ * - Límite estricto: máximo +2 niveles hacia arriba y -2 hacia abajo.
+ * - Cambio dinámico de fondo y paleta visual según la elevación actual.
  */
 
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
-const elevationDisplay = document.getElementById('elevation-display');
-const scoreDisplay = document.getElementById('score-display');
-const restartBtn = document.getElementById('restart-btn');
+const STORAGE_KEY = 'neon_runner_high_score_v2';
 
-// Configuración del mundo y reglas de niveles
-const CONFIG = {
-    gravity: 0.65,
-    jumpForce: -12.5,
-    speed: 5.5,
-    baseGroundY: 260,      // Altura Y en pantalla del Nivel Principal (0)
-    levelStepY: 65,        // Diferencia vertical en píxeles por cada nivel (+1 / -1)
-    maxUpLevels: 2,        // Máximo +2 niveles sobre el principal
-    maxDownLevels: -2,     // Máximo -2 niveles bajo el principal
-    segmentWidth: 220,     // Ancho de tramo plano
-    rampWidth: 160         // Ancho de rampa inclinada
-};
+// Sintetizador Web Audio API sin dependencias externas
+class CyberSynth {
+    constructor() {
+        this.enabled = true;
+        this.ctx = null;
+    }
 
-// Paletas de fondo según el nivel de elevación (-2 a +2)
-const LEVEL_THEMES = {
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    playTone(freqStart, freqEnd, duration, type = 'sawtooth', gainVal = 0.12) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), this.ctx.currentTime + duration);
+
+        gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    }
+
+    jump() { this.playTone(190, 520, 0.16, 'square', 0.1); }
+    shoot() { this.playTone(780, 180, 0.12, 'sawtooth', 0.09); }
+    hit() { this.playTone(140, 45, 0.25, 'sawtooth', 0.16); }
+    levelShift(up) {
+        if (up) this.playTone(320, 640, 0.14, 'triangle', 0.08);
+        else this.playTone(440, 220, 0.14, 'triangle', 0.08);
+    }
+}
+
+const synth = new CyberSynth();
+
+// Temas de color por cada nivel de elevación (-2 a +2 respecto al Nivel Principal 0)
+const ELEVATION_THEMES = {
     2: {
-        name: 'Nivel +2 (Cielo Alto)',
-        cssClass: 'level-pos-2',
-        skyTop: '#0c4a6e',
-        skyBottom: '#0284c7',
-        gridColor: 'rgba(186, 230, 253, 0.16)',
-        groundFill: '#0369a1',
-        groundStroke: '#38bdf8'
+        label: '+2 // ESTRATOSFERA NEÓN',
+        badgeClass: 'lvl-2',
+        bgTop: 0x062846,
+        bgBottom: 0x0284c7,
+        grid: 0x38bdf8,
+        groundFill: 0x075985,
+        groundLine: 0x7dd3fc
     },
     1: {
-        name: 'Nivel +1 (Elevado)',
-        cssClass: 'level-pos-1',
-        skyTop: '#064e3b',
-        skyBottom: '#059669',
-        gridColor: 'rgba(167, 243, 208, 0.14)',
-        groundFill: '#047857',
-        groundStroke: '#34d399'
+        label: '+1 // TERRAZA ALTA',
+        badgeClass: 'lvl-1',
+        bgTop: 0x052e2b,
+        bgBottom: 0x047857,
+        grid: 0x10b981,
+        groundFill: 0x065f46,
+        groundLine: 0x34d399
     },
     0: {
-        name: 'Nivel 0 (Principal)',
-        cssClass: 'level-0',
-        skyTop: '#0f172a',
-        skyBottom: '#1e293b',
-        gridColor: 'rgba(148, 163, 184, 0.12)',
-        groundFill: '#1e293b',
-        groundStroke: '#facc15'
+        label: '0 // NIVEL PRINCIPAL',
+        badgeClass: 'lvl-0',
+        bgTop: 0x090d16,
+        bgBottom: 0x162032,
+        grid: 0x00f0ff,
+        groundFill: 0x111827,
+        groundLine: 0xfacc15
     },
     '-1': {
-        name: 'Nivel -1 (Subterráneo)',
-        cssClass: 'level-neg-1',
-        skyTop: '#431407',
-        skyBottom: '#7c2d12',
-        gridColor: 'rgba(253, 186, 116, 0.12)',
-        groundFill: '#5c1d0c',
-        groundStroke: '#fb923c'
+        label: '-1 // SUBSUELO INDUSTRIAL',
+        badgeClass: 'lvl--1',
+        bgTop: 0x2c1006,
+        bgBottom: 0x7c2d12,
+        grid: 0xfb923c,
+        groundFill: 0x431407,
+        groundLine: 0xfdba74
     },
     '-2': {
-        name: 'Nivel -2 (Abismo Profundo)',
-        cssClass: 'level-neg-2',
-        skyTop: '#2e0219',
-        skyBottom: '#4c0519',
-        gridColor: 'rgba(253, 164, 175, 0.12)',
-        groundFill: '#3b0414',
-        groundStroke: '#f43f5e'
+        label: '-2 // NÚCLEO ABISMAL',
+        badgeClass: 'lvl--2',
+        bgTop: 0x240414,
+        bgBottom: 0x500724,
+        grid: 0xff0055,
+        groundFill: 0x3b071c,
+        groundLine: 0xff4d88
     }
 };
 
-// Estado del juego
-let segments = [];
-let lastGeneratedLevel = 0;
-let distance = 0;
-let currentElevation = 0;
+class NeonRunnerScene extends Phaser.Scene {
+    constructor() {
+        super('NeonRunnerScene');
+    }
 
-// Interpolación suave de color para transiciones de fondo
-let currentBgTop = { r: 15, g: 23, b: 42 };
-let currentBgBottom = { r: 30, g: 41, b: 59 };
+    init() {
+        this.baseGroundY = 260;     // Altura Y del Nivel Principal (0)
+        this.levelStepY = 62;       // Desplazamiento vertical por nivel (+1 / -1)
+        this.maxUp = 2;             // Límite superior (+2)
+        this.maxDown = -2;          // Límite inferior (-2)
 
-// Jugador
-const player = {
-    x: 150,
-    y: 200,
-    width: 32,
-    height: 32,
-    vy: 0,
-    grounded: false
+        this.scrollSpeed = 340;
+        this.gravity = 1650;
+        this.jumpVelocity = -620;
+
+        this.segments = [];
+        this.lastGeneratedLevel = 0;
+        this.currentLevel = 0;
+
+        this.score = 0;
+        this.highScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+        this.isGameOver = false;
+        this.gridOffset = 0;
+
+        // Colores interpolados para transición suave del fondo
+        this.curTopColor = Phaser.Display.Color.ValueToColor(ELEVATION_THEMES[0].bgTop);
+        this.curBotColor = Phaser.Display.Color.ValueToColor(ELEVATION_THEMES[0].bgBottom);
+    }
+
+    create() {
+        const { width, height } = this.scale;
+
+        // Capas gráficas
+        this.bgGraphics = this.add.graphics();
+        this.terrainGraphics = this.add.graphics();
+
+        // Grupos de entidades (proyectiles y drones enemigos)
+        this.bullets = [];
+        this.enemies = [];
+
+        // Inicializar terreno desde Nivel Principal (0)
+        this.segments.push({
+            type: 'flat',
+            startX: 0,
+            endX: 520,
+            startLevel: 0,
+            endLevel: 0,
+            startY: this.levelToY(0),
+            endY: this.levelToY(0)
+        });
+        while (this.getLastSegmentEndX() < width + 600) {
+            this.spawnNextSegment();
+        }
+
+        // Jugador (Runner Cyberpunk)
+        this.player = {
+            x: 150,
+            y: this.levelToY(0) - 34,
+            w: 30,
+            h: 34,
+            vy: 0,
+            grounded: true
+        };
+        this.playerGraphics = this.add.graphics();
+
+        // Banner de Game Over dentro del canvas
+        this.gameOverText = this.add.text(width / 2, height / 2 - 20, 'SISTEMA CAÍDO\n[ESPACIO O CLICK PARA REINICIAR]', {
+            fontFamily: 'Courier New, monospace',
+            fontSize: '24px',
+            fontStyle: 'bold',
+            color: '#ff0055',
+            align: 'center',
+            backgroundColor: 'rgba(7, 9, 14, 0.85)',
+            padding: { x: 20, y: 14 }
+        }).setOrigin(0.5).setVisible(false);
+
+        // Temporizador de aparición de drones enemigos
+        this.enemyTimer = this.time.addEvent({
+            delay: 1900,
+            callback: this.spawnEnemy,
+            callbackScope: this,
+            loop: true
+        });
+
+        // Controles de teclado y puntero
+        this.input.keyboard.on('keydown-SPACE', () => this.handlePrimaryAction());
+        this.input.keyboard.on('keydown-UP', () => this.handlePrimaryAction());
+        this.input.keyboard.on('keydown-Z', () => this.firePulse());
+        this.input.on('pointerdown', (pointer) => {
+            if (pointer.rightButtonDown()) {
+                this.firePulse();
+            } else {
+                this.handlePrimaryAction();
+            }
+        });
+
+        this.updateHUD();
+    }
+
+    levelToY(level) {
+        return this.baseGroundY - (level * this.levelStepY);
+    }
+
+    yToClampedLevel(y) {
+        const raw = Math.round((this.baseGroundY - y) / this.levelStepY);
+        return Phaser.Math.Clamp(raw, this.maxDown, this.maxUp);
+    }
+
+    getLastSegmentEndX() {
+        return this.segments.length ? this.segments[this.segments.length - 1].endX : 0;
+    }
+
+    /**
+     * Genera el siguiente tramo respetando estrictamente el rango [-2, +2]
+     * respecto al nivel principal (0).
+     */
+    spawnNextSegment() {
+        const startX = this.getLastSegmentEndX();
+        const startLevel = this.lastGeneratedLevel;
+        const prevSeg = this.segments[this.segments.length - 1];
+
+        // Alternar tramos planos con rampas para legibilidad y ritmo arcade
+        let type = 'flat';
+        if (prevSeg && prevSeg.type === 'flat') {
+            const candidates = [];
+            if (startLevel < this.maxUp) candidates.push('ramp_up');
+            if (startLevel > this.maxDown) candidates.push('ramp_down');
+            if (candidates.length > 0 && Math.random() < 0.78) {
+                type = Phaser.Utils.Array.GetRandom(candidates);
+            }
+        }
+
+        let endLevel = startLevel;
+        let segLength = Phaser.Math.Between(210, 310);
+
+        if (type === 'ramp_up') {
+            endLevel = startLevel + 1;
+            segLength = 175;
+        } else if (type === 'ramp_down') {
+            endLevel = startLevel - 1;
+            segLength = 175;
+        }
+
+        this.segments.push({
+            type,
+            startX,
+            endX: startX + segLength,
+            startLevel,
+            endLevel,
+            startY: this.levelToY(startLevel),
+            endY: this.levelToY(endLevel)
+        });
+
+        this.lastGeneratedLevel = endLevel;
+    }
+
+    getGroundYAt(x) {
+        for (const seg of this.segments) {
+            if (x >= seg.startX && x <= seg.endX) {
+                const t = (x - seg.startX) / (seg.endX - seg.startX);
+                return seg.startY + t * (seg.endY - seg.startY);
+            }
+        }
+        return this.baseGroundY;
+    }
+
+    handlePrimaryAction() {
+        if (this.isGameOver) {
+            this.scene.restart();
+            return;
+        }
+        if (this.player.grounded) {
+            this.player.vy = this.jumpVelocity;
+            this.player.grounded = false;
+            synth.jump();
+        }
+    }
+
+    firePulse() {
+        if (this.isGameOver) return;
+        synth.shoot();
+        this.bullets.push({
+            x: this.player.x + this.player.w + 4,
+            y: this.player.y + this.player.h * 0.45,
+            w: 16,
+            h: 5,
+            speed: 720
+        });
+    }
+
+    spawnEnemy() {
+        if (this.isGameOver) return;
+        const spawnX = this.scale.width + 40;
+        const groundY = this.getGroundYAt(spawnX);
+        const flying = Math.random() < 0.45;
+        this.enemies.push({
+            x: spawnX,
+            y: flying ? groundY - 68 : groundY - 28,
+            w: 28,
+            h: 28,
+            speed: this.scrollSpeed + (flying ? 95 : 20),
+            flying
+        });
+    }
+
+    update(time, delta) {
+        const dt = Math.min(delta / 1000, 0.05);
+        if (this.isGameOver) return;
+
+        // Incrementar velocidad y puntaje progresivamente
+        this.scrollSpeed = Math.min(560, this.scrollSpeed + dt * 4.5);
+        this.score += dt * 25;
+        const intScore = Math.floor(this.score);
+        if (intScore > this.highScore) {
+            this.highScore = intScore;
+            localStorage.setItem(STORAGE_KEY, String(this.highScore));
+        }
+
+        // Desplazar terreno
+        const dx = this.scrollSpeed * dt;
+        this.gridOffset = (this.gridOffset + dx * 0.45) % 45;
+
+        for (const seg of this.segments) {
+            seg.startX -= dx;
+            seg.endX -= dx;
+        }
+        while (this.segments.length && this.segments[0].endX < -120) {
+            this.segments.shift();
+        }
+        while (this.getLastSegmentEndX() < this.scale.width + 500) {
+            this.spawnNextSegment();
+        }
+
+        // Física del jugador sobre planos y rampas
+        this.player.vy += this.gravity * dt;
+        this.player.y += this.player.vy * dt;
+
+        const centerX = this.player.x + this.player.w / 2;
+        const groundY = this.getGroundYAt(centerX);
+
+        if (this.player.y + this.player.h >= groundY) {
+            this.player.y = groundY - this.player.h;
+            this.player.vy = 0;
+            this.player.grounded = true;
+        } else {
+            this.player.grounded = false;
+        }
+
+        // Detectar cambio de nivel respecto al Nivel Principal (0)
+        const detectedLevel = this.yToClampedLevel(groundY);
+        if (detectedLevel !== this.currentLevel) {
+            const wentUp = detectedLevel > this.currentLevel;
+            this.currentLevel = detectedLevel;
+            synth.levelShift(wentUp);
+        }
+
+        // Actualizar proyectiles
+        for (let i = this.bullets.length - 1; i >= 0; i--) {
+            const b = this.bullets[i];
+            b.x += b.speed * dt;
+            if (b.x > this.scale.width + 50) {
+                this.bullets.splice(i, 1);
+            }
+        }
+
+        // Actualizar enemigos y colisiones
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+            const e = this.enemies[i];
+            e.x -= e.speed * dt;
+
+            if (!e.flying) {
+                e.y = this.getGroundYAt(e.x + e.w / 2) - e.h;
+            }
+
+            // Impacto de bala
+            let destroyed = false;
+            for (let j = this.bullets.length - 1; j >= 0; j--) {
+                const b = this.bullets[j];
+                if (this.checkAABB(b, e)) {
+                    this.bullets.splice(j, 1);
+                    this.enemies.splice(i, 1);
+                    this.score += 50;
+                    synth.hit();
+                    destroyed = true;
+                    break;
+                }
+            }
+            if (destroyed) continue;
+
+            // Colisión con jugador (hitbox ajustada)
+            const hitboxPlayer = {
+                x: this.player.x + 5,
+                y: this.player.y + 4,
+                w: this.player.w - 10,
+                h: this.player.h - 8
+            };
+            if (this.checkAABB(hitboxPlayer, e)) {
+                this.triggerGameOver();
+                return;
+            }
+
+            if (e.x < -60) {
+                this.enemies.splice(i, 1);
+            }
+        }
+
+        this.updateHUD();
+        this.renderScene();
+    }
+
+    checkAABB(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    triggerGameOver() {
+        this.isGameOver = true;
+        synth.hit();
+        this.gameOverText.setVisible(true);
+        this.renderScene();
+    }
+
+    updateHUD() {
+        const theme = ELEVATION_THEMES[this.currentLevel] || ELEVATION_THEMES[0];
+        const lvlEl = document.getElementById('hud-level');
+        const scoreEl = document.getElementById('hud-score');
+        const highEl = document.getElementById('hud-high');
+
+        if (lvlEl) {
+            lvlEl.textContent = theme.label;
+            lvlEl.className = `hud-badge ${theme.badgeClass}`;
+        }
+        if (scoreEl) scoreEl.textContent = String(Math.floor(this.score)).padStart(5, '0');
+        if (highEl) highEl.textContent = String(this.highScore).padStart(5, '0');
+    }
+
+    renderScene() {
+        const { width, height } = this.scale;
+        const theme = ELEVATION_THEMES[this.currentLevel] || ELEVATION_THEMES[0];
+
+        // 1. Transición dinámica de fondo según el nivel
+        const targetTop = Phaser.Display.Color.ValueToColor(theme.bgTop);
+        const targetBot = Phaser.Display.Color.ValueToColor(theme.bgBottom);
+
+        this.curTopColor = Phaser.Display.Color.Interpolate.ColorWithColor(this.curTopColor, targetTop, 100, 8);
+        this.curBotColor = Phaser.Display.Color.Interpolate.ColorWithColor(this.curBotColor, targetBot, 100, 8);
+
+        const topInt = Phaser.Display.Color.GetColor(this.curTopColor.r, this.curTopColor.g, this.curTopColor.b);
+        const botInt = Phaser.Display.Color.GetColor(this.curBotColor.r, this.curBotColor.g, this.curBotColor.b);
+
+        this.bgGraphics.clear();
+        this.bgGraphics.fillGradientStyle(topInt, topInt, botInt, botInt, 1);
+        this.bgGraphics.fillRect(0, 0, width, height);
+
+        // Cuadrícula cyberpunk parallax
+        this.bgGraphics.lineStyle(1, theme.grid, 0.14);
+        for (let x = -this.gridOffset; x < width; x += 45) {
+            this.bgGraphics.beginPath();
+            this.bgGraphics.moveTo(x, 0);
+            this.bgGraphics.lineTo(x, height);
+            this.bgGraphics.strokePath();
+        }
+        for (let y = 0; y < height; y += 45) {
+            this.bgGraphics.beginPath();
+            this.bgGraphics.moveTo(0, y);
+            this.bgGraphics.lineTo(width, y);
+            this.bgGraphics.strokePath();
+        }
+
+        // 2. Línea guía del Nivel Principal (Nivel 0) como referencia permanente
+        const refY = this.levelToY(0);
+        this.bgGraphics.lineStyle(2, 0xfacc15, 0.35);
+        for (let x = 0; x < width; x += 20) {
+            this.bgGraphics.beginPath();
+            this.bgGraphics.moveTo(x, refY);
+            this.bgGraphics.lineTo(x + 10, refY);
+            this.bgGraphics.strokePath();
+        }
+
+        // 3. Terreno con rampas hacia arriba y hacia abajo
+        this.terrainGraphics.clear();
+        for (const seg of this.segments) {
+            this.terrainGraphics.fillStyle(theme.groundFill, 0.92);
+            this.terrainGraphics.beginPath();
+            this.terrainGraphics.moveTo(seg.startX, seg.startY);
+            this.terrainGraphics.lineTo(seg.endX, seg.endY);
+            this.terrainGraphics.lineTo(seg.endX, height);
+            this.terrainGraphics.lineTo(seg.startX, height);
+            this.terrainGraphics.closePath();
+            this.terrainGraphics.fillPath();
+
+            // Borde neón superior
+            const strokeColor = seg.type === 'ramp_up' ? 0x38bdf8 : (seg.type === 'ramp_down' ? 0xff0055 : theme.groundLine);
+            this.terrainGraphics.lineStyle(4, strokeColor, 1);
+            this.terrainGraphics.beginPath();
+            this.terrainGraphics.moveTo(seg.startX, seg.startY);
+            this.terrainGraphics.lineTo(seg.endX, seg.endY);
+            this.terrainGraphics.strokePath();
+        }
+
+        // 4. Jugador, proyectiles y enemigos
+        this.playerGraphics.clear();
+
+        // Jugador
+        this.playerGraphics.fillStyle(0x00f0ff, 1);
+        this.playerGraphics.fillRect(this.player.x, this.player.y, this.player.w, this.player.h);
+        this.playerGraphics.fillStyle(0x090d16, 1);
+        this.playerGraphics.fillRect(this.player.x + 16, this.player.y + 7, 10, 6);
+
+        // Balas
+        this.playerGraphics.fillStyle(0xfacc15, 1);
+        for (const b of this.bullets) {
+            this.playerGraphics.fillRect(b.x, b.y, b.w, b.h);
+        }
+
+        // Enemigos
+        this.playerGraphics.fillStyle(0xff0055, 1);
+        for (const e of this.enemies) {
+            this.playerGraphics.fillRect(e.x, e.y, e.w, e.h);
+            this.playerGraphics.fillStyle(0xffffff, 0.9);
+            this.playerGraphics.fillRect(e.x + 5, e.y + 8, 6, 5);
+            this.playerGraphics.fillStyle(0xff0055, 1);
+        }
+    }
+}
+
+// Inicialización de Phaser 3
+const gameConfig = {
+    type: Phaser.AUTO,
+    width: 900,
+    height: 450,
+    parent: 'game-mount',
+    backgroundColor: '#090d16',
+    scene: [NeonRunnerScene]
 };
 
-function hexToRgb(hex) {
-    const clean = hex.replace('#', '');
-    return {
-        r: parseInt(clean.substring(0, 2), 16),
-        g: parseInt(clean.substring(2, 4), 16),
-        b: parseInt(clean.substring(4, 6), 16)
+const game = new Phaser.Game(gameConfig);
+
+// Botones UI externos
+document.getElementById('btn-audio').addEventListener('click', (e) => {
+    synth.enabled = !synth.enabled;
+    e.target.textContent = `SFX: ${synth.enabled ? 'ON' : 'OFF'}`;
+});
+
+document.getElementById('btn-share').addEventListener('click', async () => {
+    const high = localStorage.getItem(STORAGE_KEY) || '0';
+    const shareData = {
+        title: 'Neon Runner',
+        text: `¡Alcancé ${high} puntos en Neon Runner navegando entre niveles -2 y +2!`
     };
-}
-
-function lerp(a, b, t) {
-    return a + (b - a) * t;
-}
-
-function levelToScreenY(level) {
-    // Subir de nivel disminuye Y en canvas; bajar aumenta Y
-    return CONFIG.baseGroundY - (level * CONFIG.levelStepY);
-}
-
-function screenYToNearestLevel(y) {
-    const rawLevel = Math.round((CONFIG.baseGroundY - y) / CONFIG.levelStepY);
-    return Math.max(CONFIG.maxDownLevels, Math.min(CONFIG.maxUpLevels, rawLevel));
-}
-
-/**
- * Genera el siguiente segmento del terreno respetando los límites [-2, +2].
- */
-function addNextSegment() {
-    const startX = segments.length === 0 ? 0 : segments[segments.length - 1].endX;
-    const startLevel = lastGeneratedLevel;
-
-    // Decidir si el próximo tramo es plano, rampa arriba o rampa abajo
-    const options = ['flat'];
-    if (startLevel < CONFIG.maxUpLevels) {
-        options.push('ramp_up');
-    }
-    if (startLevel > CONFIG.maxDownLevels) {
-        options.push('ramp_down');
-    }
-
-    // Evitar dos rampas seguidas sin tramo plano intermedio para mejor jugabilidad
-    const prevType = segments.length > 0 ? segments[segments.length - 1].type : 'flat';
-    let chosenType = 'flat';
-    if (prevType === 'flat' && options.length > 1) {
-        const rampOptions = options.filter(o => o !== 'flat');
-        chosenType = rampOptions[Math.floor(Math.random() * rampOptions.length)];
-    }
-
-    let endLevel = startLevel;
-    let width = CONFIG.segmentWidth;
-
-    if (chosenType === 'ramp_up') {
-        endLevel = startLevel + 1;
-        width = CONFIG.rampWidth;
-    } else if (chosenType === 'ramp_down') {
-        endLevel = startLevel - 1;
-        width = CONFIG.rampWidth;
-    }
-
-    segments.push({
-        type: chosenType,
-        startX: startX,
-        endX: startX + width,
-        startLevel: startLevel,
-        endLevel: endLevel,
-        startY: levelToScreenY(startLevel),
-        endY: levelToScreenY(endLevel)
-    });
-
-    lastGeneratedLevel = endLevel;
-}
-
-function initGame() {
-    segments = [];
-    lastGeneratedLevel = 0;
-    distance = 0;
-    currentElevation = 0;
-
-    // Primeros tramos planos en el nivel principal (0)
-    segments.push({
-        type: 'flat',
-        startX: 0,
-        endX: 450,
-        startLevel: 0,
-        endLevel: 0,
-        startY: levelToScreenY(0),
-        endY: levelToScreenY(0)
-    });
-
-    while (segments[segments.length - 1].endX < canvas.width + 600) {
-        addNextSegment();
-    }
-
-    player.y = levelToScreenY(0) - player.height;
-    player.vy = 0;
-    player.grounded = true;
-    updateHUD(0);
-}
-
-function updateHUD(level) {
-    const theme = LEVEL_THEMES[level] || LEVEL_THEMES[0];
-    elevationDisplay.textContent = theme.name;
-    elevationDisplay.className = `value ${theme.cssClass}`;
-}
-
-function getGroundYAt(x) {
-    for (const seg of segments) {
-        if (x >= seg.startX && x <= seg.endX) {
-            const t = (x - seg.startX) / (seg.endX - seg.startX);
-            return seg.startY + t * (seg.endY - seg.startY);
-        }
-    }
-    return CONFIG.baseGroundY;
-}
-
-function update() {
-    distance += CONFIG.speed;
-    scoreDisplay.textContent = `${Math.floor(distance / 25)} m`;
-
-    // Desplazar segmentos hacia la izquierda
-    for (const seg of segments) {
-        seg.startX -= CONFIG.speed;
-        seg.endX -= CONFIG.speed;
-    }
-
-    // Eliminar segmentos fuera de pantalla y generar nuevos
-    if (segments.length > 0 && segments[0].endX < -100) {
-        segments.shift();
-    }
-    while (segments[segments.length - 1].endX < canvas.width + 500) {
-        addNextSegment();
-    }
-
-    // Física vertical del jugador
-    player.vy += CONFIG.gravity;
-    player.y += player.vy;
-
-    // Detección de suelo y rampas en el centro horizontal del jugador
-    const playerCenterX = player.x + player.width / 2;
-    const groundY = getGroundYAt(playerCenterX);
-
-    if (player.y + player.height >= groundY) {
-        player.y = groundY - player.height;
-        player.vy = 0;
-        player.grounded = true;
-    } else {
-        player.grounded = false;
-    }
-
-    // Calcular nivel de elevación actual basado en la altura del terreno bajo el jugador
-    const detectedLevel = screenYToNearestLevel(groundY);
-    if (detectedLevel !== currentElevation) {
-        currentElevation = detectedLevel;
-        updateHUD(currentElevation);
-    }
-
-    // Transición suave de color de fondo según el nivel
-    const targetTheme = LEVEL_THEMES[currentElevation] || LEVEL_THEMES[0];
-    const targetTop = hexToRgb(targetTheme.skyTop);
-    const targetBottom = hexToRgb(targetTheme.skyBottom);
-
-    currentBgTop.r = lerp(currentBgTop.r, targetTop.r, 0.06);
-    currentBgTop.g = lerp(currentBgTop.g, targetTop.g, 0.06);
-    currentBgTop.b = lerp(currentBgTop.b, targetTop.b, 0.06);
-
-    currentBgBottom.r = lerp(currentBgBottom.r, targetBottom.r, 0.06);
-    currentBgBottom.g = lerp(currentBgBottom.g, targetBottom.g, 0.06);
-    currentBgBottom.b = lerp(currentBgBottom.b, targetBottom.b, 0.06);
-}
-
-function draw() {
-    const theme = LEVEL_THEMES[currentElevation] || LEVEL_THEMES[0];
-
-    // 1. Fondo degradado dinámico
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    bgGrad.addColorStop(0, `rgb(${Math.round(currentBgTop.r)}, ${Math.round(currentBgTop.g)}, ${Math.round(currentBgTop.b)})`);
-    bgGrad.addColorStop(1, `rgb(${Math.round(currentBgBottom.r)}, ${Math.round(currentBgBottom.g)}, ${Math.round(currentBgBottom.b)})`);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // 2. Cuadrícula con efecto parallax
-    ctx.strokeStyle = theme.gridColor;
-    ctx.lineWidth = 1;
-    const gridSize = 45;
-    const offsetX = -(distance * 0.4) % gridSize;
-    for (let x = offsetX; x < canvas.width; x += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
-        ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(canvas.width, y);
-        ctx.stroke();
-    }
-
-    // 3. Línea de referencia del Nivel Principal (Nivel 0)
-    const refY = levelToScreenY(0);
-    ctx.save();
-    ctx.setLineDash([8, 8]);
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, refY);
-    ctx.lineTo(canvas.width, refY);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.75)';
-    ctx.font = 'bold 11px monospace';
-    ctx.fillText('REFERENCIA NIVEL PRINCIPAL (0)', 14, refY - 6);
-    ctx.restore();
-
-    // 4. Dibujar terreno y rampas
-    for (const seg of segments) {
-        // Relleno bajo la superficie
-        ctx.fillStyle = theme.groundFill;
-        ctx.beginPath();
-        ctx.moveTo(seg.startX, seg.startY);
-        ctx.lineTo(seg.endX, seg.endY);
-        ctx.lineTo(seg.endX, canvas.height);
-        ctx.lineTo(seg.startX, canvas.height);
-        ctx.closePath();
-        ctx.fill();
-
-        // Línea superior brillante
-        ctx.strokeStyle = theme.groundStroke;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(seg.startX, seg.startY);
-        ctx.lineTo(seg.endX, seg.endY);
-        ctx.stroke();
-
-        // Indicador visual en rampas
-        if (seg.type !== 'flat') {
-            const midX = (seg.startX + seg.endX) / 2;
-            const midY = (seg.startY + seg.endY) / 2;
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 12px monospace';
-            const arrow = seg.type === 'ramp_up' ? '▲ SUBE' : '▼ BAJA';
-            ctx.fillText(arrow, midX - 24, midY - 10);
-        }
-    }
-
-    // 5. Dibujar jugador
-    ctx.fillStyle = '#f8fafc';
-    ctx.shadowColor = theme.groundStroke;
-    ctx.shadowBlur = 12;
-    ctx.fillRect(player.x, player.y, player.width, player.height);
-    ctx.shadowBlur = 0;
-
-    // Visor del jugador
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(player.x + 18, player.y + 7, 10, 7);
-}
-
-function loop() {
-    update();
-    draw();
-    requestAnimationFrame(loop);
-}
-
-function jump() {
-    if (player.grounded) {
-        player.vy = CONFIG.jumpForce;
-        player.grounded = false;
-    }
-}
-
-window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' || e.code === 'ArrowUp') {
-        e.preventDefault();
-        jump();
+    if (navigator.share) {
+        try { await navigator.share(shareData); } catch (_) {}
+    } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareData.text);
+        alert('Récord copiado al portapapeles: ' + shareData.text);
     }
 });
 
-canvas.addEventListener('pointerdown', () => {
-    jump();
+document.getElementById('touch-jump').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const scene = game.scene.getScene('NeonRunnerScene');
+    if (scene) scene.handlePrimaryAction();
 });
 
-restartBtn.addEventListener('click', initGame);
-
-initGame();
-loop();
+document.getElementById('touch-fire').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const scene = game.scene.getScene('NeonRunnerScene');
+    if (scene) scene.firePulse();
+});
