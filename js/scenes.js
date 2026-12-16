@@ -14,9 +14,6 @@ window.NeonRunnerCreateScenes = function (dependencies) {
     safeStorageSet
   } = dependencies;
 
-  // ==========================================================================
-  // 5. ESCENAS DE PHASER 4 (MENÚ Y JUEGO MULTINIVEL CON RAMPAS)
-  // ==========================================================================
   class MenuScene extends Phaser.Scene {
     constructor() {
       super({ key: 'MenuScene' });
@@ -39,27 +36,43 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       );
       g.fillRect(0, 0, width, height);
 
-      // Vista previa decorativa de los 3 niveles (Superior, Calle y Subterráneo)
-      g.lineStyle(2, CYBER_CITY_THEME.accent, 0.35);
+      // Luna más baja y de tono suave parcialmente cubierta por la ciudad
+      const moonX = width * 0.58;
+      const moonY = LANE_Y.STREET - 102;
+      const moonR = 166;
+      g.fillStyle(0xfde68a, 0.1);
+      g.fillCircle(moonX, moonY, moonR + 30);
+      g.fillStyle(0xf5d0fe, 0.12);
+      g.fillCircle(moonX, moonY, moonR + 12);
+      g.fillStyle(0xfef3c7, 0.78);
+      g.fillCircle(moonX, moonY, moonR);
+      g.fillStyle(0xfde68a, 0.56);
+      g.fillCircle(moonX + 26, moonY + 18, moonR * 0.84);
+      g.fillStyle(0xe9d5ff, 0.24);
+      g.fillCircle(moonX - 42, moonY - 36, 28);
+      g.fillCircle(moonX + 34, moonY - 52, 20);
+      g.fillCircle(moonX - 18, moonY + 26, 34);
+      g.fillCircle(moonX + 56, moonY - 8, 16);
+
+      // Vista previa de las rutas (Plataformas flotantes y Calle)
+      g.lineStyle(2, CYBER_CITY_THEME.accent, 0.4);
       g.lineBetween(0, LANE_Y.UPPER, width, LANE_Y.UPPER);
-      g.lineStyle(2, CYBER_CITY_THEME.accent, 0.45);
+      g.lineStyle(3, CYBER_CITY_THEME.secondary, 0.55);
       g.lineBetween(0, LANE_Y.STREET, width, LANE_Y.STREET);
-      g.lineStyle(2, CYBER_CITY_THEME.secondary, 0.35);
-      g.lineBetween(0, LANE_Y.UNDERGROUND, width, LANE_Y.UNDERGROUND);
 
       this.add
-        .text(width / 2, 118, 'NEON RUNNER', {
+        .text(width / 2, 114, 'NEON RUNNER', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '58px',
           fontStyle: 'bold',
-          color: '#00e5ff',
-          stroke: '#030712',
-          strokeThickness: 6
+          color: '#00f5ff',
+          stroke: '#120424',
+          strokeThickness: 7
         })
         .setOrigin(0.5);
 
       this.add
-        .text(width / 2, 178, 'NIVEL SUPERIOR · CALLE · SUBTERRÁNEO', {
+        .text(width / 2, 174, 'PLATAFORMAS FLOTANTES · TRAMPOLINES · RETROWAVE', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: `${menuSubtitleFontSize}px`,
           fontStyle: 'bold',
@@ -68,39 +81,38 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         .setOrigin(0.5);
 
       const rulesBox = this.add.graphics();
-      rulesBox.fillStyle(0x0f172a, 0.88);
+      rulesBox.fillStyle(0x110726, 0.9);
       rulesBox.fillRoundedRect(width / 2 - 460, 206, 920, 210, 16);
-      rulesBox.lineStyle(2, 0x00e5ff, 0.55);
+      rulesBox.lineStyle(2, 0xff2a85, 0.75);
       rulesBox.strokeRoundedRect(width / 2 - 460, 206, 920, 210, 16);
 
       this.add
         .text(
           width / 2,
           311,
-          '▲ SALTA para subir · ▼ BAJA al túnel\n' +
-          `Empiezas con ${GAME_CONFIG.STARTING_LIVES} vidas\n` +
-          'Gana 1 vida cada 100 monedas\n' +
-          'Recoge vidas extra y esquiva obstáculos',
+          '▲ SALTA o usa TRAMPOLINES para subir a plataformas flotantes · ▼ DESLÍZATE\n' +
+          `Empiezas con ${GAME_CONFIG.STARTING_LIVES} vidas · Gana 1 vida cada 100 monedas\n` +
+          'Esquiva drones, láseres y robots enemigos en ambos niveles',
           {
             fontFamily: 'system-ui, -apple-system, sans-serif',
             fontSize: `${menuCopyFontSize}px`,
-            color: '#f1f5f9',
+            color: '#f8fafc',
             align: 'center',
-            lineSpacing: 5
+            lineSpacing: 6
           }
         )
         .setOrigin(0.5);
 
       const startBtn = this.add
-        .rectangle(width / 2, 465, 290, 68, 0x00e5ff)
+        .rectangle(width / 2, 468, 300, 68, 0x00f5ff)
         .setInteractive({ useHandCursor: true });
 
       const startLabel = this.add
-        .text(width / 2, 465, 'INICIAR CARRERA', {
+        .text(width / 2, 468, 'INICIAR CARRERA', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '24px',
           fontStyle: 'bold',
-          color: '#06101d'
+          color: '#090218'
         })
         .setOrigin(0.5);
 
@@ -146,7 +158,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       this.isPaused = false;
       this.isGameOver = false;
       this.spawnTimer = 1.15;
-      this.rampTimer = 2.6;
+      this.platformTimer = 1.8;
+      this.trampolineTimer = 2.4;
       this.collectibleTimer = 1.9;
       this.gridOffset = 0;
       this.animTime = 0;
@@ -163,7 +176,6 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       this.invulnFlashTimer = 0;
       this.levelFlashAlpha = 0;
       this.wasSlidingLastFrame = false;
-      this.rampTransition = null;
     }
 
     create() {
@@ -177,36 +189,38 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       this.entityGraphics = this.add.graphics();
       this.debugGraphics = this.add.graphics();
 
-      this.stars = Array.from({ length: 48 }, () => ({
+      this.stars = Array.from({ length: 56 }, () => ({
         x: Math.random() * width,
-        y: 20 + Math.random() * 210,
-        size: 1.3 + Math.random() * 2.2,
-        speedFactor: 0.05 + Math.random() * 0.12,
+        y: 18 + Math.random() * 200,
+        size: 1.2 + Math.random() * 2.2,
+        speedFactor: 0.04 + Math.random() * 0.1,
         phase: Math.random() * Math.PI * 2
       }));
 
-      this.farBuildings = this.generateSkyline(18, 110, 210);
-      this.nearBuildings = this.generateSkyline(14, 70, 150);
+      this.farBuildings = this.generateSkyline(18, 130, 250, true);
+      this.nearBuildings = this.generateSkyline(14, 80, 175, false);
 
       this.player = {
         x: 170,
-        y: LANE_Y.STREET - 64,
+        y: LANE_Y.STREET - 66,
         vy: 0,
         lane: 'STREET',
         jumpsUsed: 0,
         maxJumps: 2,
         state: 'RUNNING',
-        hitbox: new Phaser.Geom.Rectangle(178, LANE_Y.STREET - 60, 30, 58)
+        hitbox: new Phaser.Geom.Rectangle(178, LANE_Y.STREET - 62, 30, 60)
       };
 
-      this.upperPlatforms = [];
-      this.ramps = [];
+      this.floatingPlatforms = [];
+      this.trampolines = [];
       this.obstacles = [];
       this.collectibles = [];
       this.particles = [];
       this.floatingTexts = [];
 
-      this.spawnUpperDeck(GAME_CONFIG.WIDTH + 120, 1600, true);
+      // Plataforma flotante inicial + trampolín previo para mostrar la mecánica
+      this.spawnTrampolineAt(GAME_CONFIG.WIDTH - 40);
+      this.spawnFloatingPlatform(GAME_CONFIG.WIDTH + 130, 920);
 
       this.input.on('pointerdown', () => {
         SoundFX.unlock();
@@ -214,15 +228,15 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       });
 
       this.overlayContainer = this.add.container(width / 2, height / 2).setVisible(false).setDepth(50);
-      const overlayBg = this.add.rectangle(0, 0, 540, 280, 0x090f1d, 0.94);
-      overlayBg.setStrokeStyle(2, 0x00e5ff);
+      const overlayBg = this.add.rectangle(0, 0, 540, 280, 0x110726, 0.95);
+      overlayBg.setStrokeStyle(2, 0x00f5ff);
 
       this.overlayTitle = this.add
         .text(0, -78, 'JUEGO EN PAUSA', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '34px',
           fontStyle: 'bold',
-          color: '#00e5ff'
+          color: '#00f5ff'
         })
         .setOrigin(0.5);
 
@@ -230,20 +244,20 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         .text(0, -14, 'Pulsa Reanudar o Reiniciar para continuar.', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '18px',
-          color: '#e2e8f0',
+          color: '#f1f5f9',
           align: 'center'
         })
         .setOrigin(0.5);
 
       const resumeBtnBg = this.add
-        .rectangle(-105, 72, 185, 52, 0x00e5ff)
+        .rectangle(-105, 72, 185, 52, 0x00f5ff)
         .setInteractive({ useHandCursor: true });
       this.resumeBtnText = this.add
         .text(-105, 72, 'REANUDAR', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '18px',
           fontStyle: 'bold',
-          color: '#06101d'
+          color: '#090218'
         })
         .setOrigin(0.5);
 
@@ -291,21 +305,24 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       return CYBER_CITY_THEME;
     }
 
-    generateSkyline(count, minH, maxH) {
+    generateSkyline(count, minH, maxH, isFar) {
       const list = [];
       let cursorX = 0;
       for (let i = 0; i < count; i++) {
-        const w = 65 + Math.floor(Math.random() * 68);
+        const w = 64 + Math.floor(Math.random() * 72);
         const h = minH + Math.floor(Math.random() * (maxH - minH));
         list.push({
           x: cursorX,
           w,
           h,
-          hasAntenna: Math.random() > 0.55,
-          windowRows: Math.max(2, Math.floor(h / 26)),
-          windowCols: Math.max(2, Math.floor(w / 22))
+          hasAntenna: Math.random() > 0.45,
+          hasNeonSign: !isFar && Math.random() > 0.52,
+          signColor: Math.random() > 0.5 ? 0xff2a85 : 0x00f5ff,
+          roofType: i % 3,
+          windowRows: Math.max(2, Math.floor(h / 24)),
+          windowCols: Math.max(2, Math.floor(w / 20))
         });
-        cursorX += w + 10 + Math.floor(Math.random() * 18);
+        cursorX += w + 8 + Math.floor(Math.random() * 16);
       }
       return list;
     }
@@ -374,7 +391,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           fontSize: '14px',
           fontStyle: 'bold',
           color,
-          stroke: '#050811',
+          stroke: '#090218',
           strokeThickness: 3
         })
         .setOrigin(0.5);
@@ -387,21 +404,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
     }
 
     attemptJump(fromBuffer = false) {
-      if (this.isPaused || this.isGameOver || this.rampTransition) return false;
-
-      if (this.player.lane === 'UNDERGROUND' && this.player.jumpsUsed === 0) {
-        this.player.lane = 'STREET';
-        AppState.currentZone = 'CALLE';
-        this.player.vy = GAME_CONFIG.JUMP_FORCE_PRIMARY * 0.82;
-        this.player.jumpsUsed = 1;
-        this.player.state = 'JUMPING';
-        this.coyoteTimer = 0;
-        this.jumpBufferTimer = 0;
-        SoundFX.ramp('UP');
-        this.spawnFloatingPopup(this.player.x + 24, this.player.y - 10, '▲ SALIDA A CALLE', '#38bdf8');
-        this.syncPlayerHitbox();
-        return true;
-      }
+      if (this.isPaused || this.isGameOver) return false;
 
       const canCoyoteJump = this.player.jumpsUsed === 0 && this.coyoteTimer > 0;
       if (canCoyoteJump) {
@@ -412,7 +415,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         this.jumpBufferTimer = 0;
         this.syncPlayerHitbox();
         SoundFX.jump(false);
-        this.spawnBurstParticles(this.player.x + 22, this.player.y + 58, 0x00e5ff, 7);
+        this.spawnBurstParticles(this.player.x + 22, this.player.y + 60, 0x00f5ff, 8);
         return true;
       }
 
@@ -430,9 +433,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         SoundFX.jump(isDouble);
         this.spawnBurstParticles(
           this.player.x + 22,
-          this.player.y + 58,
-          isDouble ? 0xfbbf24 : 0x00e5ff,
-          isDouble ? 12 : 7
+          this.player.y + 60,
+          isDouble ? 0xff2a85 : 0x00f5ff,
+          isDouble ? 13 : 8
         );
         return true;
       }
@@ -476,51 +479,32 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       return { wantSlide };
     }
 
-    getCurrentFloorY() {
-      if (this.player.lane === 'UPPER') return LANE_Y.UPPER;
-      if (this.player.lane === 'UNDERGROUND') return LANE_Y.UNDERGROUND;
-      return LANE_Y.STREET;
-    }
-
     syncPlayerHitbox() {
       const p = this.player;
-      const floorY = this.getCurrentFloorY();
-      if (p.state === 'RAMPING') {
-        p.hitbox.setTo(p.x + 8, p.y + 8, 30, 46);
-      } else if (p.state === 'SLIDING') {
-        p.hitbox.setTo(p.x + 4, floorY - 30, 46, 28);
+      const floorY = p.lane === 'UPPER' ? LANE_Y.UPPER : LANE_Y.STREET;
+      if (p.state === 'SLIDING') {
+        p.hitbox.setTo(p.x + 4, floorY - 30, 48, 28);
       } else if (p.state === 'JUMPING') {
-        p.hitbox.setTo(p.x + 8, p.y + 8, 30, 46);
+        p.hitbox.setTo(p.x + 8, p.y + 8, 30, 48);
       } else {
-        p.hitbox.setTo(p.x + 8, p.y + 4, 30, 58);
+        p.hitbox.setTo(p.x + 8, p.y + 4, 30, 60);
       }
     }
 
-    spawnUpperDeck(startX, deckWidth, withRamp = true) {
-      const rampW = 260;
-      if (withRamp) {
-        this.ramps.push({
-          kind: 'RAMP_UP',
-          x: startX,
-          w: rampW,
-          fromY: LANE_Y.STREET,
-          toY: LANE_Y.UPPER,
-          used: false
-        });
-      }
-
-      const platformX = withRamp ? startX + rampW : startX;
-      this.upperPlatforms.push({
-        x: platformX,
-        y: LANE_Y.UPPER,
+    spawnFloatingPlatform(startX, deckWidth) {
+      const platformY = LANE_Y.UPPER + (Math.random() > 0.5 ? 8 : -10);
+      this.floatingPlatforms.push({
+        x: startX,
+        y: platformY,
         w: deckWidth,
-        h: 16
+        h: 18,
+        bobPhase: Math.random() * Math.PI * 2
       });
 
-      const coinCount = Math.max(2, Math.floor(deckWidth / 460));
+      const coinCount = Math.max(2, Math.floor(deckWidth / 340));
       for (let i = 0; i < coinCount; i++) {
-        const cx = platformX + 120 + i * 380;
-        const cy = LANE_Y.UPPER - 34;
+        const cx = startX + 90 + i * 280;
+        const cy = platformY - 34;
         this.collectibles.push({
           kind: 'COIN',
           x: cx,
@@ -531,80 +515,65 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       }
     }
 
-    spawnRampEvent() {
-      const spawnX = GAME_CONFIG.WIDTH + 80;
-      const rampWidth = 260;
-      const clearance = 180;
-      const rampZoneStart = spawnX - clearance;
-      const rampZoneEnd = spawnX + rampWidth + clearance;
+    spawnFloatingPlatformEvent() {
+      const spawnX = GAME_CONFIG.WIDTH + 90;
+      const deckW = 680 + Math.floor(Math.random() * 520);
+      const blockedByPlatform = this.floatingPlatforms.some(
+        (pl) => pl.x < spawnX + deckW + 220 && pl.x + pl.w > spawnX - 220
+      );
+      if (blockedByPlatform) return false;
+
+      if (Math.random() > 0.35) {
+        this.spawnTrampolineAt(spawnX - 140);
+      }
+      this.spawnFloatingPlatform(spawnX, deckW);
+      return true;
+    }
+
+    spawnTrampolineAt(xPos) {
+      const w = 64;
+      const h = 22;
+      const y = LANE_Y.STREET - h;
       const blockedByObstacle = this.obstacles.some(
-        (obs) => obs.x < rampZoneEnd && obs.x + obs.w > rampZoneStart
+        (obs) => obs.lane === 'STREET' && xPos < obs.x + obs.w + 130 && xPos + w > obs.x - 130
       );
-      const blockedByPlatform = this.upperPlatforms.some(
-        (platform) => platform.x < rampZoneEnd && platform.x + platform.w > rampZoneStart
+      const blockedByTrampoline = this.trampolines.some(
+        (tr) => Math.abs(tr.x - xPos) < 280
       );
-      if (blockedByObstacle || blockedByPlatform) return false;
+      if (blockedByObstacle || blockedByTrampoline) return false;
 
-      const createUpRamp = Math.random() > 0.45;
-
-      if (createUpRamp) {
-        const deckW = 1400 + Math.floor(Math.random() * 700);
-        this.spawnUpperDeck(spawnX, deckW, true);
-        return true;
-      }
-
-      const rampW = rampWidth;
-      const tunnelLen = 1100 + Math.floor(Math.random() * 700);
-
-      this.ramps.push({
-        kind: 'RAMP_DOWN',
-        x: spawnX,
-        w: rampW,
-        fromY: LANE_Y.STREET,
-        toY: LANE_Y.UNDERGROUND,
-        used: false
-      });
-
-      const tunnelCoinCount = Math.max(2, Math.floor(tunnelLen / 520));
-      for (let i = 0; i < tunnelCoinCount; i++) {
-        const cx = spawnX + rampW + 130 + i * 400;
-        const cy = LANE_Y.UNDERGROUND - 34;
-        this.collectibles.push({
-          kind: 'COIN',
-          x: cx,
-          y: cy,
-          radius: 12,
-          hitbox: new Phaser.Geom.Rectangle(cx - 12, cy - 12, 24, 24)
-        });
-      }
-
-      this.ramps.push({
-        kind: 'RAMP_SUB_EXIT',
-        x: spawnX + rampW + tunnelLen,
-        w: rampW,
-        fromY: LANE_Y.UNDERGROUND,
-        toY: LANE_Y.STREET,
-        used: false
+      this.trampolines.push({
+        x: xPos,
+        y,
+        w,
+        h,
+        bounceAnim: 0,
+        hitbox: new Phaser.Geom.Rectangle(xPos + 4, y - 4, w - 8, h + 4)
       });
       return true;
+    }
+
+    spawnTrampolineEvent() {
+      const spawnX = GAME_CONFIG.WIDTH + 80;
+      return this.spawnTrampolineAt(spawnX);
     }
 
     spawnObstacle() {
       const spawnX = GAME_CONFIG.WIDTH + 70;
       const maxObstacleWidth = SPAWN_SPACING.OBSTACLE_WIDTH;
-      const rampClearance = SPAWN_SPACING.RAMP_CLEARANCE;
+      const trampolineClearance = SPAWN_SPACING.TRAMPOLINE_CLEARANCE;
       const minObstacleGap = SPAWN_SPACING.OBSTACLE_GAP;
       const collectibleClearance = SPAWN_SPACING.COLLECTIBLE_CLEARANCE;
-      const lanes = ['STREET'];
-      const hasUpperPlatform = this.upperPlatforms.some(
-        (pl) => pl.x < spawnX + maxObstacleWidth && pl.x + pl.w > spawnX - 60
-      );
-      if (hasUpperPlatform) {
-        lanes.push('UPPER', 'UPPER');
-      }
-      lanes.push('UNDERGROUND', 'UNDERGROUND');
 
-      const targetLane = lanes[Math.floor(Math.random() * lanes.length)];
+      const lanes = ['STREET'];
+      const overlappingPlatform = this.floatingPlatforms.find(
+        (pl) => pl.x < spawnX - 50 && pl.x + pl.w > spawnX + maxObstacleWidth + 50
+      );
+      let targetLane = 'STREET';
+      if (overlappingPlatform) {
+        // Dar mayor peso a las plataformas flotantes cuando hay una disponible
+        targetLane = Math.random() < 0.68 ? 'UPPER' : 'STREET';
+      }
       const tooCloseToObstacle = this.obstacles.some(
         (obs) =>
           obs.lane === targetLane &&
@@ -615,18 +584,18 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           spawnX < item.x + item.radius + collectibleClearance &&
           spawnX + maxObstacleWidth > item.x - item.radius - collectibleClearance
       );
-      const tooCloseToRamp = this.ramps.some(
-        (ramp) =>
-          spawnX < ramp.x + ramp.w + rampClearance &&
-          spawnX + maxObstacleWidth > ramp.x - rampClearance
-      );
-      if (
-        tooCloseToObstacle ||
-        tooCloseToCollectible ||
-        tooCloseToRamp
-      ) return false;
+      const tooCloseToTrampoline =
+        targetLane === 'STREET' &&
+        this.trampolines.some(
+          (tr) =>
+            spawnX < tr.x + tr.w + trampolineClearance &&
+            spawnX + maxObstacleWidth > tr.x - trampolineClearance
+        );
 
-      const baseFloorY = LANE_Y[targetLane];
+      if (tooCloseToObstacle || tooCloseToCollectible || tooCloseToTrampoline) return false;
+
+      const baseFloorY =
+        targetLane === 'UPPER' && overlappingPlatform ? overlappingPlatform.y : LANE_Y[targetLane];
 
       const types = [
         'BARRIER',
@@ -709,7 +678,6 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           hitbox: new Phaser.Geom.Rectangle(spawnX + 9, y + 9, size - 18, size - 18)
         });
       } else if (kind === 'LASER_GATE') {
-        // Obstáculo alto con haz horizontal inferior que obliga a saltar con precisión
         const w = 74;
         const h = 34;
         const y = baseFloorY - h;
@@ -726,7 +694,6 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 6, w - 12, h - 8)
         });
       } else if (kind === 'SHOCK_PYLON') {
-        // Obstáculo vertical doble con arco eléctrico central
         const w = 40;
         const h = 68;
         const y = baseFloorY - h;
@@ -743,7 +710,6 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 6, w - 12, h - 6)
         });
       } else if (kind === 'SKITTER_BOT') {
-        // Enemigo terrestre rápido que avanza hacia el jugador
         const w = 46;
         const h = 36;
         const y = baseFloorY - h;
@@ -761,7 +727,6 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 6, w - 12, h - 6)
         });
       } else if (kind === 'WAVE_DRONE') {
-        // Enemigo aéreo con oscilación vertical sinusoidal
         const w = 54;
         const h = 30;
         const baseY = baseFloorY - 68;
@@ -783,7 +748,6 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           hitbox: new Phaser.Geom.Rectangle(spawnX + 6, baseY + 5, w - 12, h - 10)
         });
       } else if (kind === 'JUMPER_MECH') {
-        // Enemigo mecánico con telegrafía visual previa al salto
         const w = 44;
         const h = 48;
         const groundY = baseFloorY - h;
@@ -821,6 +785,33 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           hitbox: new Phaser.Geom.Rectangle(spawnX + 5, y + 4, w - 10, h - 4)
         });
       }
+
+      // Si hay plataforma flotante activa y elegimos calle, intentar colocar también un obstáculo en la plataforma
+      if (targetLane === 'STREET' && overlappingPlatform && Math.random() < 0.6) {
+        const platFloorY = overlappingPlatform.y;
+        const upperFree = !this.obstacles.some(
+          (obs) => obs.lane === 'UPPER' && obs.x + obs.w + 210 > spawnX && obs.x - 210 < spawnX + 50
+        );
+        if (upperFree) {
+          const uKind = Math.random() < 0.5 ? 'BARRIER' : 'SPIKE_TRIO';
+          const uw = uKind === 'BARRIER' ? 34 : 66;
+          const uh = uKind === 'BARRIER' ? 50 : 34;
+          const uy = platFloorY - uh;
+          this.obstacles.push({
+            kind: uKind,
+            lane: 'UPPER',
+            x: spawnX + 35,
+            y: uy,
+            w: uw,
+            h: uh,
+            color: uKind === 'BARRIER' ? 0xfbbf24 : 0xef4444,
+            accent: uKind === 'BARRIER' ? 0xf59e0b : 0xfca5a5,
+            hasCollided: false,
+            hitbox: new Phaser.Geom.Rectangle(spawnX + 39, uy + 4, uw - 8, uh - 4)
+          });
+        }
+      }
+
       return true;
     }
 
@@ -829,9 +820,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const collectibleClearance = SPAWN_SPACING.COLLECTIBLE_CLEARANCE;
       const roll = Math.random();
 
-      if (roll < 0.14) {
-        const count = 1 + Math.floor(Math.random() * 2);
-        const arcHeight = Math.random() > 0.45 ? 110 : 40;
+      if (roll < 0.25) {
+        const count = 2 + Math.floor(Math.random() * 2);
+        const arcHeight = Math.random() > 0.45 ? 115 : 42;
         const coinPositions = Array.from({ length: count }, (_, i) => {
           const arcOffset = arcHeight > 60 ? Math.sin((i / (count - 1)) * Math.PI) * 50 : 0;
           return {
@@ -874,10 +865,10 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         const colors = {
           SHIELD: 0x22c55e,
           DOUBLE_SCORE: 0xe879f9,
-          MAGNET: 0x00e5ff,
+          MAGNET: 0x00f5ff,
           EXTRA_LIFE: 0xff2a85
         };
-        const cy = LANE_Y.STREET - (Math.random() > 0.5 ? 120 : 48);
+        const cy = LANE_Y.STREET - (Math.random() > 0.5 ? 125 : 48);
         this.collectibles.push({
           kind: prize,
           x: spawnX,
@@ -906,7 +897,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
             this.spawnFloatingPopup(item.x, item.y - 12, `+${gained}`, '#facc15');
             if (AppState.coins % 100 === 0) {
               AppState.lives += 1;
-              SoundFX.powerup();
+              SoundFX.extraLife();
+              this.spawnBurstParticles(item.x, item.y, 0xff2a85, 22);
               this.spawnFloatingPopup(item.x, item.y - 26, '❤️ +1 VIDA', '#fb7185');
               showToast('¡100 monedas: +1 vida!');
             }
@@ -928,12 +920,12 @@ window.NeonRunnerCreateScenes = function (dependencies) {
             this.magnetTimer = 10;
             AppState.score += 100 * mult;
             SoundFX.powerup();
-            this.spawnBurstParticles(item.x, item.y, 0x00e5ff, 18);
+            this.spawnBurstParticles(item.x, item.y, 0x00f5ff, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡IMÁN DE MONEDAS!', '#38bdf8');
             showToast('¡Imán de monedas por 10 s!');
           } else if (item.kind === 'EXTRA_LIFE') {
             AppState.lives += 1;
-            SoundFX.powerup();
+            SoundFX.extraLife();
             this.spawnBurstParticles(item.x, item.y, 0xff2a85, 22);
             this.spawnFloatingPopup(item.x, item.y - 16, '❤️ +1 VIDA', '#fb7185');
             showToast('¡Vida extra!');
@@ -1041,147 +1033,119 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const computedLevel = Math.floor(AppState.score / GAME_CONFIG.POINTS_PER_LEVEL) + 1;
       if (computedLevel > AppState.level) {
         AppState.level = computedLevel;
-        this.levelFlashAlpha = 0.55;
         SoundFX.levelUp();
-        this.spawnFloatingPopup(
-          GAME_CONFIG.WIDTH / 2,
-          150,
-          `¡NIVEL ${AppState.level}!`,
-          '#34d399'
-        );
-        showToast(`¡Nivel ${AppState.level}!`);
       }
 
       this.updateSkyline(this.farBuildings, this.worldSpeed * 0.16 * dt, 18);
       this.updateSkyline(this.nearBuildings, this.worldSpeed * 0.36 * dt, 14);
 
       const p = this.player;
+      const prevBottom = p.y + 66;
 
-      for (let i = this.upperPlatforms.length - 1; i >= 0; i--) {
-        const pl = this.upperPlatforms[i];
+      // Actualizar plataformas flotantes
+      for (let i = this.floatingPlatforms.length - 1; i >= 0; i--) {
+        const pl = this.floatingPlatforms[i];
         pl.x -= this.worldSpeed * dt;
-        if (pl.x + pl.w < -80) {
-          this.upperPlatforms.splice(i, 1);
+        if (pl.x + pl.w < -100) {
+          this.floatingPlatforms.splice(i, 1);
         }
       }
 
-      const playerFootX = p.x + 24;
-      for (let i = this.ramps.length - 1; i >= 0; i--) {
-        const r = this.ramps[i];
-        r.x -= this.worldSpeed * dt;
+      // Actualizar trampolines y comprobar rebote en el suelo
+      for (let i = this.trampolines.length - 1; i >= 0; i--) {
+        const tr = this.trampolines[i];
+        tr.x -= this.worldSpeed * dt;
+        tr.hitbox.x = tr.x + 4;
+        if (tr.bounceAnim > 0) {
+          tr.bounceAnim = Math.max(0, tr.bounceAnim - dt * 3.5);
+        }
 
-        if (
-          !this.rampTransition &&
-          !r.used &&
-          playerFootX >= r.x &&
-          playerFootX <= r.x + r.w &&
-          p.state !== 'JUMPING'
-        ) {
-          const targetLane = r.kind === 'RAMP_UP'
-            ? 'UPPER'
-            : r.kind === 'RAMP_DOWN'
-              ? 'UNDERGROUND'
-              : 'STREET';
-          const validRamp =
-            (r.kind === 'RAMP_UP' && p.lane === 'STREET' && !wantSlide) ||
-            (r.kind === 'RAMP_DOWN' && p.lane === 'STREET') ||
-            (r.kind === 'RAMP_SUB_EXIT' && p.lane === 'UNDERGROUND');
+        if (p.vy >= -120 && Phaser.Geom.Intersects.RectangleToRectangle(p.hitbox, tr.hitbox)) {
+          // Calcular velocidad de impulso segura para no sobrepasar la parte superior (y >= 46)
+          const minSafeY = 46;
+          const availableRise = Math.max(80, p.y - minSafeY);
+          const maxSafeVy = -Math.sqrt(2 * GAME_CONFIG.GRAVITY * availableRise);
+          p.vy = Math.max(GAME_CONFIG.TRAMPOLINE_FORCE, maxSafeVy);
+          p.jumpsUsed = 1;
+          p.state = 'JUMPING';
+          tr.bounceAnim = 1;
+          SoundFX.trampoline();
+          this.spawnBurstParticles(tr.x + tr.w / 2, tr.y, 0xff2a85, 16);
+          this.spawnFloatingPopup(tr.x + tr.w / 2, tr.y - 18, '▲ IMPULSO', '#00f5ff');
+        }
 
-          if (validRamp) {
-            r.used = true;
-            const goingDown = targetLane === 'UNDERGROUND';
-            const fromY = p.y;
-            const toY = LANE_Y[targetLane] - 64;
-            this.rampTransition = {
-              elapsed: 0,
-              duration: Phaser.Math.Clamp(r.w / this.worldSpeed, 0.38, 0.68),
-              fromY,
-              toY,
-              targetLane
-            };
-            p.vy = 0;
-            p.state = 'RAMPING';
-            SoundFX.ramp(goingDown ? 'DOWN' : 'UP');
-            this.spawnBurstParticles(
-              p.x + 24,
-              p.y + 58,
-              goingDown ? 0xff2a85 : 0x00e5ff,
-              12
-            );
-            this.spawnFloatingPopup(
-              p.x + 30,
-              p.y - 16,
-              goingDown ? '▼ BAJANDO' : targetLane === 'UPPER' ? '▲ SUBIENDO' : '▲ A CALLE',
-              goingDown ? '#fb7185' : '#38bdf8'
-            );
+        if (tr.x + tr.w < -80) {
+          this.trampolines.splice(i, 1);
+        }
+      }
+
+      // Aplicar gravedad
+      if (wantSlide && p.vy > -200) {
+        p.vy += GAME_CONFIG.GRAVITY * 1.55 * dt;
+      } else {
+        p.vy += GAME_CONFIG.GRAVITY * dt;
+      }
+      p.y += p.vy * dt;
+
+      // Tope superior para que el robot nunca salga de la pantalla
+      if (p.y < 32) {
+        p.y = 32;
+        if (p.vy < 0) p.vy = 0;
+      }
+
+      const newBottom = p.y + 66;
+      const footLeft = p.x + 12;
+      const footRight = p.x + 36;
+
+      // Comprobar aterrizaje sobre alguna plataforma flotante
+      let landedPlatform = null;
+      if (p.vy >= 0 && !wantSlide) {
+        for (const pl of this.floatingPlatforms) {
+          const withinX = footRight >= pl.x + 4 && footLeft <= pl.x + pl.w - 4;
+          if (withinX && prevBottom <= pl.y + 14 && newBottom >= pl.y) {
+            landedPlatform = pl;
+            break;
           }
         }
-
-        if (r.x + r.w < -80) {
-          this.ramps.splice(i, 1);
-        }
       }
 
-      if (this.rampTransition) {
-        const transition = this.rampTransition;
-        transition.elapsed = Math.min(transition.duration, transition.elapsed + dt);
-        const progress = transition.elapsed / transition.duration;
-        const easedProgress = progress * progress * (3 - 2 * progress);
-        p.y = transition.fromY + (transition.toY - transition.fromY) * easedProgress;
+      if (landedPlatform) {
+        p.y = landedPlatform.y - 66;
         p.vy = 0;
-        p.state = 'RAMPING';
-        if (progress >= 1) {
-          p.lane = transition.targetLane;
-          p.jumpsUsed = 0;
-          p.state = 'RUNNING';
-          AppState.currentZone = transition.targetLane === 'UPPER'
-            ? 'SUPERIOR'
-            : transition.targetLane === 'UNDERGROUND'
-              ? 'SUBTERRÁNEO'
-              : 'CALLE';
-          this.rampTransition = null;
+        p.jumpsUsed = 0;
+        p.lane = 'UPPER';
+        AppState.currentZone = 'FLOTANTE';
+        this.coyoteTimer = 0.12;
+        p.state = wantSlide ? 'SLIDING' : 'RUNNING';
+        if (this.jumpBufferTimer > 0) {
+          this.attemptJump(true);
         }
-      } else if (p.lane === 'UPPER') {
-        const onDeck = this.upperPlatforms.some(
-          (pl) => playerFootX >= pl.x - 16 && playerFootX <= pl.x + pl.w + 16
-        );
-        if (!onDeck) {
+      } else if (p.y >= LANE_Y.STREET - 66) {
+        p.y = LANE_Y.STREET - 66;
+        p.vy = 0;
+        p.jumpsUsed = 0;
+        p.lane = 'STREET';
+        AppState.currentZone = 'CALLE';
+        this.coyoteTimer = 0.12;
+        p.state = wantSlide ? 'SLIDING' : 'RUNNING';
+        if (wantSlide && !this.wasSlidingLastFrame) {
+          SoundFX.slide();
+        }
+        if (this.jumpBufferTimer > 0) {
+          this.attemptJump(true);
+        }
+      } else {
+        p.state = 'JUMPING';
+        if (p.y < LANE_Y.UPPER - 10) {
+          p.lane = 'UPPER';
+          AppState.currentZone = 'FLOTANTE';
+        } else {
           p.lane = 'STREET';
           AppState.currentZone = 'CALLE';
-          this.coyoteTimer = 0.12;
-          this.spawnFloatingPopup(p.x + 20, p.y, 'DESCENSO A CALLE', '#94a3b8');
         }
       }
 
-      if (!this.rampTransition) {
-        const floorY = this.getCurrentFloorY();
-
-        if (wantSlide && p.y < floorY - 64) {
-          p.vy += GAME_CONFIG.GRAVITY * 1.55 * dt;
-        } else {
-          p.vy += GAME_CONFIG.GRAVITY * dt;
-        }
-
-        p.y += p.vy * dt;
-
-        if (p.y >= floorY - 64) {
-          p.y = floorY - 64;
-          p.vy = 0;
-          p.jumpsUsed = 0;
-          this.coyoteTimer = 0.11;
-          p.state = wantSlide ? 'SLIDING' : 'RUNNING';
-          if (wantSlide && !this.wasSlidingLastFrame) {
-            SoundFX.slide();
-          }
-          if (this.jumpBufferTimer > 0) {
-            this.attemptJump(true);
-          }
-        } else {
-          p.state = 'JUMPING';
-        }
-      }
       this.wasSlidingLastFrame = p.state === 'SLIDING';
-
       this.syncPlayerHitbox();
 
       this.spawnTimer -= dt;
@@ -1191,22 +1155,29 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           (SPAWN_SPACING.OBSTACLE_GAP + SPAWN_SPACING.OBSTACLE_WIDTH) / this.worldSpeed;
         const interval = Math.max(
           minSpacingInterval,
-          0.62 - this.worldSpeed / 2200
+          0.52 - this.worldSpeed / 2400
         );
         this.spawnTimer = spawned ? interval + Math.random() * 0.05 : 0.12;
       }
 
-      this.rampTimer -= dt;
-      if (this.rampTimer <= 0) {
-        this.rampTimer = this.spawnRampEvent()
-          ? 4.6 + Math.random() * 2.2
-          : 0.8;
+      this.platformTimer -= dt;
+      if (this.platformTimer <= 0) {
+        this.platformTimer = this.spawnFloatingPlatformEvent()
+          ? 3.2 + Math.random() * 1.8
+          : 0.7;
+      }
+
+      this.trampolineTimer -= dt;
+      if (this.trampolineTimer <= 0) {
+        this.trampolineTimer = this.spawnTrampolineEvent()
+          ? 3.8 + Math.random() * 2.2
+          : 0.9;
       }
 
       this.collectibleTimer -= dt;
       if (this.collectibleTimer <= 0) {
         this.spawnCollectibles();
-        this.collectibleTimer = 2.6 + Math.random() * 1.4;
+        this.collectibleTimer = 2.4 + Math.random() * 1.3;
       }
 
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
@@ -1255,9 +1226,10 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           const dx = targetX - item.x;
           const dy = targetY - item.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 340 && dist > 1) {
-            item.x += (dx / dist) * 540 * dt;
-            item.y += (dy / dist) * 540 * dt;
+          if (dist < 480 && dist > 1) {
+            const step = Math.min(dist, Math.max(1600, this.worldSpeed + 900) * dt);
+            item.x += (dx / dist) * step;
+            item.y += (dy / dist) * step;
           }
         }
 
@@ -1338,257 +1310,489 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       eg.clear();
       dg.clear();
 
+      // 1. Cielo degradado Retrowave
       g.fillGradientStyle(theme.skyTop, theme.skyMid, theme.skyBottom, theme.skyMid, 1);
       g.fillRect(0, 0, width, LANE_Y.STREET);
 
+      // 2. Estrellas titilantes en la zona superior
       for (const st of this.stars) {
-        const alpha = 0.35 + 0.55 * Math.abs(Math.sin(this.animTime * 2.2 + st.phase));
-        g.fillStyle(0xe0f2fe, alpha);
+        const alpha = 0.35 + 0.6 * Math.abs(Math.sin(this.animTime * 2.2 + st.phase));
+        g.fillStyle(0xf8fafc, alpha);
         g.fillCircle(st.x, st.y, st.size);
       }
 
-      for (let i = 0; i < 5; i++) {
-        const traceX = width * (0.12 + i * 0.18);
-        const traceY = 54 + (i % 2) * 28;
-        const branchX = traceX + (i % 2 === 0 ? 34 : -34);
-        g.lineStyle(2, i % 2 === 0 ? theme.accent : theme.secondary, 0.34);
-        g.lineBetween(traceX, traceY, traceX, traceY + 42);
-        g.lineBetween(traceX, traceY + 42, branchX, traceY + 42);
-        g.lineBetween(branchX, traceY + 42, branchX, traceY + 62);
-      }
+      // 3. Luna más baja y de color suave parcialmente cubierta por la ciudad
+      const moonX = width * 0.62;
+      const moonY = LANE_Y.STREET - 108;
+      const moonR = 178;
 
-      this.drawSkylineLayer(g, this.farBuildings, theme.farBuilding, theme.accent, false);
+      // Resplandor lunar suave
+      g.fillStyle(0xfde68a, 0.09);
+      g.fillCircle(moonX, moonY, moonR + 34);
+      g.fillStyle(0xf5d0fe, 0.12);
+      g.fillCircle(moonX, moonY, moonR + 14);
+
+      // Disco lunar y cráteres suaves (parcialmente cubiertos por cordilleras y edificios)
+      g.fillStyle(0xfef3c7, 0.78);
+      g.fillCircle(moonX, moonY, moonR);
+      g.fillStyle(0xfde68a, 0.56);
+      g.fillCircle(moonX + 28, moonY + 20, moonR * 0.84);
+      g.fillStyle(0xe9d5ff, 0.24);
+      g.fillCircle(moonX - 48, moonY - 44, 32);
+      g.fillCircle(moonX + 36, moonY - 60, 22);
+      g.fillCircle(moonX - 24, moonY + 28, 38);
+      g.fillCircle(moonX + 64, moonY - 12, 18);
+
+      // 4. Cordilleras vectoriales neon detrás de la ciudad
+      g.fillStyle(0x160730, 0.9);
+      g.fillTriangle(0, LANE_Y.STREET, 160, LANE_Y.STREET - 135, 340, LANE_Y.STREET);
+      g.fillTriangle(260, LANE_Y.STREET, 460, LANE_Y.STREET - 165, 680, LANE_Y.STREET);
+      g.fillTriangle(620, LANE_Y.STREET, 840, LANE_Y.STREET - 145, 1080, LANE_Y.STREET);
+      g.fillTriangle(940, LANE_Y.STREET, 1100, LANE_Y.STREET - 120, width + 80, LANE_Y.STREET);
+
+      g.lineStyle(2, theme.secondary, 0.55);
+      g.strokeTriangle(0, LANE_Y.STREET, 160, LANE_Y.STREET - 135, 340, LANE_Y.STREET);
+      g.strokeTriangle(260, LANE_Y.STREET, 460, LANE_Y.STREET - 165, 680, LANE_Y.STREET);
+      g.strokeTriangle(620, LANE_Y.STREET, 840, LANE_Y.STREET - 145, 1080, LANE_Y.STREET);
+
+      // 5. Horizonte de rascacielos futuristas en dos planos
+      this.drawSkylineLayer(g, this.farBuildings, theme.farBuilding, theme.secondary, false);
       this.drawSkylineLayer(g, this.nearBuildings, theme.nearBuilding, theme.accent, true);
 
+      // 6. Suelo Retrowave con rejilla en perspectiva
       wg.fillStyle(theme.streetFill, 1);
-      wg.fillRect(0, LANE_Y.STREET, width, LANE_Y.UNDERGROUND - LANE_Y.STREET);
+      wg.fillRect(0, LANE_Y.STREET, width, height - LANE_Y.STREET);
 
-      wg.fillStyle(theme.subFill, 1);
-      wg.fillRect(0, LANE_Y.UNDERGROUND - 92, width, height - (LANE_Y.UNDERGROUND - 92));
-
-      wg.lineStyle(3, this.doubleScoreTimer > 0 ? 0xe879f9 : theme.accent, 1);
+      wg.lineStyle(4, this.doubleScoreTimer > 0 ? 0xe879f9 : theme.secondary, 1);
       wg.lineBetween(0, LANE_Y.STREET, width, LANE_Y.STREET);
+      wg.lineStyle(2, theme.accent, 0.75);
+      wg.lineBetween(0, LANE_Y.STREET + 4, width, LANE_Y.STREET + 4);
 
-      wg.lineStyle(3, theme.secondary, 0.9);
-      wg.lineBetween(0, LANE_Y.UNDERGROUND, width, LANE_Y.UNDERGROUND);
-
-      wg.lineStyle(1, theme.accent, 0.2);
-      for (let i = 0; i <= 12; i++) {
-        const bottomX = (width / 12) * i - this.gridOffset;
-        wg.lineBetween(width / 2, LANE_Y.STREET, bottomX, LANE_Y.UNDERGROUND);
-      }
-      for (let row = 1; row <= 5; row++) {
-        const y = LANE_Y.STREET + ((LANE_Y.UNDERGROUND - LANE_Y.STREET) * row) / 5;
-        wg.lineStyle(1, theme.secondary, 0.08 + row * 0.025);
-        wg.lineBetween(0, y, width, y);
-      }
-
-      wg.lineStyle(1, theme.accent, 0.18);
-      for (let x = -this.gridOffset; x < width; x += 48) {
-        wg.lineBetween(x, LANE_Y.UNDERGROUND, x - 26, height);
-      }
-
-      for (const pl of this.upperPlatforms) {
-        wg.fillStyle(0x0f172a, 0.95);
-        wg.fillRoundedRect(pl.x, pl.y, pl.w, pl.h, 6);
-        wg.lineStyle(3, theme.accent, 1);
-        wg.lineBetween(pl.x, pl.y, pl.x + pl.w, pl.y);
-
-        wg.lineStyle(2, theme.accent, 0.22);
-        for (let sx = pl.x + 30; sx < pl.x + pl.w - 20; sx += 110) {
-          wg.lineBetween(sx, pl.y + pl.h, sx, LANE_Y.STREET);
+      const rowOffsets = [18, 42, 74, 115, 166, 224];
+      for (let i = 0; i < rowOffsets.length; i++) {
+        const ry = LANE_Y.STREET + rowOffsets[i];
+        if (ry < height) {
+          wg.lineStyle(1.5, theme.secondary, 0.35 + i * 0.06);
+          wg.lineBetween(0, ry, width, ry);
         }
       }
 
-      for (const r of this.ramps) {
-        if (r.kind === 'RAMP_UP') {
-          wg.fillStyle(theme.accent, 0.28);
-          wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x + r.w, r.fromY);
-          wg.lineStyle(4, theme.accent, 1);
-          wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
-        } else if (r.kind === 'RAMP_DOWN') {
-          wg.fillStyle(theme.secondary, 0.28);
-          wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x, r.toY);
-          wg.lineStyle(4, theme.secondary, 1);
-          wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
-        } else {
-          wg.fillStyle(0x38bdf8, 0.28);
-          wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x + r.w, r.fromY);
-          wg.lineStyle(4, 0x38bdf8, 1);
-          wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
+      wg.lineStyle(1.5, theme.accent, 0.32);
+      for (let i = -4; i <= 16; i++) {
+        const topX = (width / 12) * i - this.gridOffset * 0.5;
+        const bottomX = width / 2 + (topX - width / 2) * 2.15;
+        wg.lineBetween(topX, LANE_Y.STREET, bottomX, height);
+      }
+
+      // 7. Plataformas flotantes de energía
+      for (const pl of this.floatingPlatforms) {
+        const hoverGlow = 0.75 + 0.25 * Math.sin(this.animTime * 7 + pl.bobPhase);
+        wg.fillStyle(0x13092b, 0.96);
+        wg.fillRoundedRect(pl.x, pl.y, pl.w, pl.h, 8);
+        wg.lineStyle(3, theme.accent, hoverGlow);
+        wg.strokeRoundedRect(pl.x, pl.y, pl.w, pl.h, 8);
+
+        wg.fillStyle(theme.secondary, 0.7);
+        wg.fillRect(pl.x + 12, pl.y + 7, pl.w - 24, 4);
+
+        for (let tx = pl.x + 36; tx < pl.x + pl.w - 28; tx += 120) {
+          wg.fillStyle(theme.accent, 0.35);
+          wg.fillTriangle(tx - 10, pl.y + pl.h, tx + 10, pl.y + pl.h, tx, pl.y + pl.h + 14);
         }
       }
 
+      // 8. Trampolines en el suelo
+      for (const tr of this.trampolines) {
+        const compress = tr.bounceAnim * 6;
+        const topY = tr.y + compress;
+
+        wg.fillStyle(0x1e1b4b, 1);
+        wg.fillRoundedRect(tr.x + 4, tr.y + tr.h - 7, tr.w - 8, 7, 3);
+
+        wg.lineStyle(2.5, theme.accent, 1);
+        wg.lineBetween(tr.x + 14, tr.y + tr.h - 7, tr.x + 10, topY + 6);
+        wg.lineBetween(tr.x + tr.w - 14, tr.y + tr.h - 7, tr.x + tr.w - 10, topY + 6);
+
+        wg.fillStyle(theme.secondary, 1);
+        wg.fillRoundedRect(tr.x, topY, tr.w, 8, 4);
+        wg.lineStyle(2, 0xffffff, 0.9);
+        wg.strokeRoundedRect(tr.x, topY, tr.w, 8, 4);
+
+        const arrowOffset = (this.animTime * 22) % 10;
+        wg.lineStyle(2, theme.accent, 0.85);
+        wg.lineBetween(tr.x + tr.w / 2 - 8, topY - 5 - arrowOffset, tr.x + tr.w / 2, topY - 12 - arrowOffset);
+        wg.lineBetween(tr.x + tr.w / 2 + 8, topY - 5 - arrowOffset, tr.x + tr.w / 2, topY - 12 - arrowOffset);
+      }
+
+      // 9. Monedas y potenciadores con acabado metálico y neón detallado
       for (const item of this.collectibles) {
         const pulse = Math.sin(this.animTime * 6 + item.x * 0.03) * 2.5;
         if (item.kind === 'COIN') {
           const spinWidth = Math.max(4, Math.abs(Math.cos(this.animTime * 5 + item.x * 0.04)) * item.radius);
+          eg.fillStyle(0xf59e0b, 0.25);
+          eg.fillCircle(item.x, item.y, item.radius + 3 + pulse * 0.4);
+          eg.fillStyle(0xf59e0b, 1);
+          eg.fillEllipse(item.x + 1.2, item.y + 1.2, spinWidth * 2, item.radius * 2);
           eg.fillStyle(0xfacc15, 1);
           eg.fillEllipse(item.x, item.y, spinWidth * 2, item.radius * 2);
           eg.lineStyle(2, 0xfef08a, 1);
           eg.strokeEllipse(item.x, item.y, spinWidth * 2, item.radius * 2);
+          if (spinWidth > 6) {
+            eg.lineStyle(1.5, 0xd97706, 0.85);
+            eg.strokeEllipse(item.x, item.y, Math.max(2, spinWidth * 1.35), Math.max(4, item.radius * 1.35));
+            eg.fillStyle(0xffffff, 0.85);
+            eg.fillCircle(item.x - spinWidth * 0.3, item.y - 3, 2);
+          }
         } else if (item.kind === 'SHIELD') {
-          eg.fillStyle(0x22c55e, 0.3);
-          eg.fillCircle(item.x, item.y, item.radius + 5 + pulse);
+          eg.fillStyle(0x22c55e, 0.26);
+          eg.fillCircle(item.x, item.y, item.radius + 6 + pulse);
+          eg.fillStyle(0x064e3b, 0.95);
+          eg.fillCircle(item.x, item.y, item.radius + 1);
           eg.fillStyle(0x22c55e, 1);
-          eg.fillCircle(item.x, item.y, item.radius);
-          eg.lineStyle(2, 0xffffff, 0.9);
-          eg.strokeCircle(item.x, item.y, item.radius - 4);
+          eg.fillTriangle(
+            item.x - 9, item.y - 8,
+            item.x + 9, item.y - 8,
+            item.x, item.y + 11
+          );
+          eg.fillStyle(0x052e16, 1);
+          eg.fillTriangle(
+            item.x - 6, item.y - 5,
+            item.x + 6, item.y - 5,
+            item.x, item.y + 7
+          );
+          eg.lineStyle(2, 0x86efac, 0.95);
+          eg.strokeCircle(item.x, item.y, item.radius);
         } else if (item.kind === 'DOUBLE_SCORE') {
           const r = item.radius + pulse * 0.6;
-          eg.fillStyle(0xe879f9, 1);
-          eg.fillTriangle(item.x, item.y - r, item.x + r, item.y, item.x, item.y + r);
-          eg.fillTriangle(item.x, item.y - r, item.x - r, item.y, item.x, item.y + r);
-          eg.lineStyle(2, 0xffffff, 0.9);
-          eg.strokeCircle(item.x, item.y, r + 3);
+          eg.fillStyle(0xe879f9, 0.24);
+          eg.fillCircle(item.x, item.y, r + 5);
+          eg.fillStyle(0x701a75, 0.96);
+          eg.fillCircle(item.x, item.y, r);
+          eg.fillStyle(0xf0abfc, 1);
+          eg.fillTriangle(item.x, item.y - r + 2, item.x + r - 2, item.y, item.x, item.y + r - 2);
+          eg.fillTriangle(item.x, item.y - r + 2, item.x - r + 2, item.y, item.x, item.y + r - 2);
+          eg.lineStyle(2, 0xffffff, 0.92);
+          eg.strokeCircle(item.x, item.y, r + 2);
         } else if (item.kind === 'MAGNET') {
-          eg.fillStyle(0x00e5ff, 0.3);
-          eg.fillCircle(item.x, item.y, item.radius + 5 + pulse);
-          eg.fillStyle(0x00e5ff, 1);
-          eg.fillRoundedRect(item.x - 12, item.y - 12, 24, 24, 6);
-          eg.fillStyle(0xff2a85, 1);
-          eg.fillRect(item.x - 12, item.y - 12, 24, 7);
-        } else if (item.kind === 'EXTRA_LIFE') {
-          eg.fillStyle(0xff2a85, 0.28);
+          eg.fillStyle(0x00f5ff, 0.26);
           eg.fillCircle(item.x, item.y, item.radius + 6 + pulse);
+          eg.fillStyle(0x0f172a, 0.96);
+          eg.fillRoundedRect(item.x - 13, item.y - 13, 26, 26, 7);
+          eg.fillStyle(0x00f5ff, 1);
+          eg.fillRoundedRect(item.x - 10, item.y - 10, 7, 20, 3);
+          eg.fillRoundedRect(item.x + 3, item.y - 10, 7, 20, 3);
           eg.fillStyle(0xff2a85, 1);
-          eg.fillCircle(item.x - 5, item.y - 4, 8);
-          eg.fillCircle(item.x + 5, item.y - 4, 8);
-          eg.fillTriangle(item.x - 12, item.y, item.x + 12, item.y, item.x, item.y + 14);
+          eg.fillRect(item.x - 10, item.y - 10, 7, 6);
+          eg.fillRect(item.x + 3, item.y - 10, 7, 6);
+          eg.lineStyle(2, 0xa5f3fc, 0.95);
+          eg.strokeRoundedRect(item.x - 13, item.y - 13, 26, 26, 7);
+        } else if (item.kind === 'EXTRA_LIFE') {
+          eg.fillStyle(0xff2a85, 0.3);
+          eg.fillCircle(item.x, item.y, item.radius + 7 + pulse);
+          eg.fillStyle(0x881337, 0.96);
+          eg.fillCircle(item.x, item.y, item.radius + 1);
+          eg.fillStyle(0xff2a85, 1);
+          eg.fillCircle(item.x - 5, item.y - 4, 7.5);
+          eg.fillCircle(item.x + 5, item.y - 4, 7.5);
+          eg.fillTriangle(item.x - 11.5, item.y - 1, item.x + 11.5, item.y - 1, item.x, item.y + 13);
+          eg.fillStyle(0xffc2dc, 0.9);
+          eg.fillCircle(item.x - 5, item.y - 6, 2.5);
           eg.lineStyle(2, 0xffc2dc, 0.95);
           eg.strokeCircle(item.x, item.y, item.radius);
         }
       }
 
+      // 10. Obstáculos y enemigos con mayor detalle visual
       for (const obs of this.obstacles) {
         if (obs.kind === 'BARRIER') {
+          eg.fillStyle(0x090d16, 0.45);
+          eg.fillRoundedRect(obs.x + 3, obs.y + 4, obs.w, obs.h, 6);
           eg.fillStyle(obs.color, 1);
           eg.fillRoundedRect(obs.x, obs.y, obs.w, obs.h, 6);
-          eg.fillStyle(0x090d16, 0.75);
-          eg.fillRect(obs.x + 6, obs.y + 10, obs.w - 12, 10);
-          eg.fillRect(obs.x + 6, obs.y + 28, obs.w - 12, 10);
+          eg.lineStyle(2, 0xfef08a, 0.85);
+          eg.strokeRoundedRect(obs.x, obs.y, obs.w, obs.h, 6);
+          eg.fillStyle(0x090d16, 0.85);
+          eg.fillRect(obs.x + 5, obs.y + 9, obs.w - 10, 9);
+          eg.fillRect(obs.x + 5, obs.y + 27, obs.w - 10, 9);
+          eg.fillStyle(0xff2a85, 0.9);
+          eg.fillCircle(obs.x + obs.w / 2, obs.y + 44, 3);
         } else if (obs.kind === 'HIGH_DRONE') {
+          eg.fillStyle(0xff2a85, 0.24);
+          eg.fillCircle(obs.x + obs.w / 2, obs.y + obs.h / 2, obs.w * 0.52);
+          eg.fillStyle(0x1e1b4b, 1);
+          eg.fillRoundedRect(obs.x + 8, obs.y + 7, obs.w - 16, obs.h - 9, 10);
           eg.fillStyle(obs.color, 1);
-          eg.fillRoundedRect(obs.x + 6, obs.y + 6, obs.w - 12, obs.h - 8, 10);
-          const rotorW = 14 + Math.sin(this.animTime * 28) * 6;
+          eg.fillRoundedRect(obs.x + 10, obs.y + 8, obs.w - 20, obs.h - 12, 8);
+          const rotorW = 16 + Math.sin(this.animTime * 28) * 6;
+          eg.lineStyle(2, 0x94a3b8, 0.9);
+          eg.lineBetween(obs.x + 14, obs.y + 4, obs.x + 14, obs.y + 9);
+          eg.lineBetween(obs.x + obs.w - 14, obs.y + 4, obs.x + obs.w - 14, obs.y + 9);
           eg.fillStyle(0x38bdf8, 1);
-          eg.fillRect(obs.x + 14 - rotorW / 2, obs.y, rotorW, 4);
-          eg.fillRect(obs.x + obs.w - 14 - rotorW / 2, obs.y, rotorW, 4);
+          eg.fillRect(obs.x + 14 - rotorW / 2, obs.y + 1, rotorW, 4);
+          eg.fillRect(obs.x + obs.w - 14 - rotorW / 2, obs.y + 1, rotorW, 4);
+          eg.fillStyle(0x090d16, 1);
+          eg.fillRoundedRect(obs.x + 12, obs.y + 13, 18, 8, 4);
           eg.fillStyle(0xfef08a, 1);
-          eg.fillCircle(obs.x + 18, obs.y + 19, 5);
+          eg.fillCircle(obs.x + 18, obs.y + 17, 3.5);
         } else if (obs.kind === 'SPIKE_TRIO') {
           const spikeW = obs.w / 3;
+          eg.fillStyle(0x1e293b, 1);
+          eg.fillRoundedRect(obs.x, obs.y + obs.h - 6, obs.w, 6, 2);
           for (let s = 0; s < 3; s++) {
             const sx = obs.x + s * spikeW;
+            eg.fillStyle(0x7f1d1d, 1);
+            eg.fillTriangle(sx + 2, obs.y + obs.h - 5, sx + spikeW / 2, obs.y, sx + spikeW - 2, obs.y + obs.h - 5);
             eg.fillStyle(obs.color, 1);
-            eg.fillTriangle(sx, obs.y + obs.h, sx + spikeW / 2, obs.y, sx + spikeW, obs.y + obs.h);
-            eg.fillStyle(obs.accent, 0.75);
-            eg.fillTriangle(sx + 5, obs.y + obs.h, sx + spikeW / 2, obs.y + 8, sx + spikeW / 2, obs.y + obs.h);
+            eg.fillTriangle(sx + 3, obs.y + obs.h - 5, sx + spikeW / 2, obs.y + 2, sx + spikeW / 2 + 2, obs.y + obs.h - 5);
+            eg.fillStyle(obs.accent, 0.85);
+            eg.fillTriangle(sx + 6, obs.y + obs.h - 6, sx + spikeW / 2, obs.y + 8, sx + spikeW / 2, obs.y + obs.h - 6);
           }
         } else if (obs.kind === 'SAW_BLADE') {
           const cx = obs.x + obs.w / 2;
           const cy = obs.y + obs.h / 2;
           const r = obs.w / 2;
-          eg.fillStyle(obs.color, 1);
-          eg.fillCircle(cx, cy, r - 4);
+          eg.fillStyle(obs.color, 0.22);
+          eg.fillCircle(cx, cy, r + 4);
           eg.fillStyle(obs.accent, 1);
-          for (let t = 0; t < 6; t++) {
-            const ang = this.animTime * 9 + (t * Math.PI) / 3;
-            eg.fillCircle(cx + Math.cos(ang) * (r - 3), cy + Math.sin(ang) * (r - 3), 5);
+          for (let t = 0; t < 8; t++) {
+            const ang = this.animTime * 10 + (t * Math.PI) / 4;
+            const tx = cx + Math.cos(ang) * (r - 1);
+            const ty = cy + Math.sin(ang) * (r - 1);
+            eg.fillTriangle(
+              tx + Math.cos(ang + 1.4) * 5, ty + Math.sin(ang + 1.4) * 5,
+              tx + Math.cos(ang - 1.4) * 5, ty + Math.sin(ang - 1.4) * 5,
+              cx + Math.cos(ang) * (r + 3), cy + Math.sin(ang) * (r + 3)
+            );
           }
+          eg.fillStyle(0x334155, 1);
+          eg.fillCircle(cx, cy, r - 5);
+          eg.lineStyle(2, obs.color, 1);
+          eg.strokeCircle(cx, cy, r - 5);
           eg.fillStyle(0x090d16, 1);
           eg.fillCircle(cx, cy, 8);
+          eg.fillStyle(obs.accent, 1);
+          eg.fillCircle(cx, cy, 3.5);
         } else if (obs.kind === 'LASER_GATE') {
-          eg.fillStyle(0x1e1b4b, 1);
-          eg.fillRoundedRect(obs.x, obs.y, 12, obs.h, 4);
-          eg.fillRoundedRect(obs.x + obs.w - 12, obs.y, 12, obs.h, 4);
-          const pulseAlpha = 0.65 + 0.35 * Math.sin(this.animTime * 22);
-          eg.fillStyle(obs.color, pulseAlpha);
-          eg.fillRect(obs.x + 10, obs.y + 8, obs.w - 20, 7);
-          eg.fillRect(obs.x + 10, obs.y + 21, obs.w - 20, 7);
-          eg.fillStyle(obs.accent, 1);
-          eg.fillRect(obs.x + 10, obs.y + 10, obs.w - 20, 2);
-        } else if (obs.kind === 'SHOCK_PYLON') {
           eg.fillStyle(0x0f172a, 1);
-          eg.fillRoundedRect(obs.x + 4, obs.y, obs.w - 8, obs.h, 6);
-          eg.lineStyle(2, obs.color, 1);
-          eg.strokeRoundedRect(obs.x + 4, obs.y, obs.w - 8, obs.h, 6);
-          const sparkY = obs.y + 14 + ((this.animTime * 90) % (obs.h - 24));
+          eg.fillRoundedRect(obs.x, obs.y, 13, obs.h, 4);
+          eg.fillRoundedRect(obs.x + obs.w - 13, obs.y, 13, obs.h, 4);
+          eg.lineStyle(1.5, obs.color, 0.95);
+          eg.strokeRoundedRect(obs.x, obs.y, 13, obs.h, 4);
+          eg.strokeRoundedRect(obs.x + obs.w - 13, obs.y, 13, obs.h, 4);
+          const pulseAlpha = 0.65 + 0.35 * Math.sin(this.animTime * 22);
+          eg.fillStyle(obs.color, pulseAlpha * 0.45);
+          eg.fillRect(obs.x + 11, obs.y + 6, obs.w - 22, 10);
+          eg.fillRect(obs.x + 11, obs.y + 19, obs.w - 22, 10);
+          eg.fillStyle(obs.color, pulseAlpha);
+          eg.fillRect(obs.x + 11, obs.y + 8, obs.w - 22, 6);
+          eg.fillRect(obs.x + 11, obs.y + 21, obs.w - 22, 6);
           eg.fillStyle(obs.accent, 1);
-          eg.fillCircle(obs.x + obs.w / 2, obs.y + 10, 6);
+          eg.fillRect(obs.x + 11, obs.y + 10, obs.w - 22, 2);
+          eg.fillRect(obs.x + 11, obs.y + 23, obs.w - 22, 2);
+        } else if (obs.kind === 'SHOCK_PYLON') {
+          eg.fillStyle(0x06b6d4, 0.2);
+          eg.fillCircle(obs.x + obs.w / 2, obs.y + 10, 14);
+          eg.fillStyle(0x0f172a, 1);
+          eg.fillRoundedRect(obs.x + 5, obs.y + 6, obs.w - 10, obs.h - 6, 6);
+          eg.lineStyle(2, obs.color, 1);
+          eg.strokeRoundedRect(obs.x + 5, obs.y + 6, obs.w - 10, obs.h - 6, 6);
+          const sparkY = obs.y + 16 + ((this.animTime * 95) % Math.max(12, obs.h - 28));
+          eg.fillStyle(obs.accent, 1);
+          eg.fillCircle(obs.x + obs.w / 2, obs.y + 9, 6.5);
+          eg.fillStyle(0xffffff, 0.9);
+          eg.fillCircle(obs.x + obs.w / 2, obs.y + 9, 3);
           eg.fillRect(obs.x + 8, sparkY, obs.w - 16, 4);
         } else if (obs.kind === 'SKITTER_BOT') {
-          eg.fillStyle(obs.color, 1);
+          eg.fillStyle(0x1e1b4b, 1);
           eg.fillRoundedRect(obs.x + 4, obs.y + 4, obs.w - 8, obs.h - 10, 8);
-          eg.fillStyle(0x090d16, 1);
-          eg.fillRect(obs.x + 8, obs.y + 11, 14, 7);
-          eg.fillStyle(obs.accent, 1);
-          eg.fillCircle(obs.x + 13, obs.y + 14, 3);
-          const legOffset = Math.sin(this.animTime * 26) * 4;
-          eg.lineStyle(3, obs.accent, 1);
-          eg.lineBetween(obs.x + 12, obs.y + obs.h - 6, obs.x + 8 + legOffset, obs.y + obs.h);
-          eg.lineBetween(obs.x + obs.w - 12, obs.y + obs.h - 6, obs.x + obs.w - 8 - legOffset, obs.y + obs.h);
-        } else if (obs.kind === 'WAVE_DRONE') {
           eg.fillStyle(obs.color, 1);
+          eg.fillRoundedRect(obs.x + 6, obs.y + 5, obs.w - 12, obs.h - 13, 7);
+          eg.lineStyle(1.5, obs.accent, 0.85);
+          eg.strokeRoundedRect(obs.x + 6, obs.y + 5, obs.w - 12, obs.h - 13, 7);
+          eg.fillStyle(0x090d16, 1);
+          eg.fillRoundedRect(obs.x + 7, obs.y + 9, 17, 9, 4);
+          eg.fillStyle(obs.accent, 1);
+          eg.fillCircle(obs.x + 12, obs.y + 13.5, 3.2);
+          eg.fillCircle(obs.x + 19, obs.y + 13.5, 2);
+          const legOffset = Math.sin(this.animTime * 26) * 4.5;
+          eg.lineStyle(3, obs.accent, 1);
+          eg.lineBetween(obs.x + 12, obs.y + obs.h - 6, obs.x + 7 + legOffset, obs.y + obs.h);
+          eg.lineBetween(obs.x + obs.w / 2, obs.y + obs.h - 6, obs.x + obs.w / 2 - legOffset * 0.6, obs.y + obs.h);
+          eg.lineBetween(obs.x + obs.w - 12, obs.y + obs.h - 6, obs.x + obs.w - 7 - legOffset, obs.y + obs.h);
+        } else if (obs.kind === 'WAVE_DRONE') {
+          eg.fillStyle(0x10b981, 0.22);
+          eg.fillCircle(obs.x + obs.w / 2, obs.y + obs.h / 2, obs.w * 0.5);
+          eg.fillStyle(0x064e3b, 1);
           eg.fillRoundedRect(obs.x + 6, obs.y + 6, obs.w - 12, obs.h - 8, 9);
+          eg.fillStyle(obs.color, 1);
+          eg.fillRoundedRect(obs.x + 8, obs.y + 7, obs.w - 16, obs.h - 11, 8);
           const rotorW = 16 + Math.cos(this.animTime * 30) * 6;
           eg.fillStyle(obs.accent, 1);
-          eg.fillRect(obs.x + obs.w / 2 - rotorW / 2, obs.y, rotorW, 4);
-          eg.fillStyle(0x064e3b, 1);
-          eg.fillCircle(obs.x + 16, obs.y + 17, 5);
+          eg.fillRect(obs.x + obs.w / 2 - rotorW / 2, obs.y + 1, rotorW, 4);
+          eg.fillStyle(0x022c22, 1);
+          eg.fillCircle(obs.x + 17, obs.y + 16, 5.5);
           eg.fillStyle(0xfef08a, 1);
-          eg.fillCircle(obs.x + 15, obs.y + 17, 2.5);
+          eg.fillCircle(obs.x + 16, obs.y + 16, 2.8);
+          eg.fillStyle(0x34d399, 0.9);
+          eg.fillCircle(obs.x + 34, obs.y + 16, 2.5);
         } else if (obs.kind === 'JUMPER_MECH') {
           const isPreparingJump = obs.telegraphTimer > 0;
           const crouchOffset = isPreparingJump ? 6 : 0;
-          eg.fillStyle(isPreparingJump ? 0xffffff : obs.color, 1);
+          eg.fillStyle(0x1e293b, 1);
           eg.fillRoundedRect(
-            obs.x + 5,
-            obs.y + 4 + crouchOffset,
-            obs.w - 10,
-            obs.h - 12 - crouchOffset,
+            obs.x + 4,
+            obs.y + 3 + crouchOffset,
+            obs.w - 8,
+            obs.h - 11 - crouchOffset,
             8
           );
+          eg.fillStyle(isPreparingJump ? 0xffffff : obs.color, 1);
+          eg.fillRoundedRect(
+            obs.x + 6,
+            obs.y + 5 + crouchOffset,
+            obs.w - 12,
+            obs.h - 14 - crouchOffset,
+            7
+          );
           eg.fillStyle(0x090d16, 1);
-          eg.fillRect(obs.x + 9, obs.y + 12 + crouchOffset, 16, 8);
+          eg.fillRoundedRect(obs.x + 8, obs.y + 10 + crouchOffset, 18, 9, 4);
           eg.fillStyle(isPreparingJump ? 0x38bdf8 : obs.accent, 1);
-          eg.fillCircle(obs.x + 14, obs.y + 16 + crouchOffset, isPreparingJump ? 5 : 3.5);
+          eg.fillCircle(obs.x + 14, obs.y + 14.5 + crouchOffset, isPreparingJump ? 5 : 3.5);
           eg.fillStyle(0x94a3b8, 1);
-          eg.fillRect(obs.x + 10, obs.y + obs.h - 8, 8, 8);
-          eg.fillRect(obs.x + obs.w - 18, obs.y + obs.h - 8, 8, 8);
+          eg.fillRoundedRect(obs.x + 9, obs.y + obs.h - 9, 9, 9, 2);
+          eg.fillRoundedRect(obs.x + obs.w - 18, obs.y + obs.h - 9, 9, 9, 2);
+          eg.fillStyle(obs.accent, 0.9);
+          eg.fillRect(obs.x + 10, obs.y + obs.h - 3, 7, 2);
+          eg.fillRect(obs.x + obs.w - 17, obs.y + obs.h - 3, 7, 2);
         } else {
-          eg.fillStyle(obs.color, 1);
+          eg.fillStyle(0x0f172a, 1);
           eg.fillRoundedRect(obs.x, obs.y, obs.w, obs.h, 6);
-          eg.lineStyle(2, 0xe0f2fe, 0.8);
-          eg.strokeRect(obs.x + 6, obs.y + 6, obs.w - 12, obs.h - 12);
+          eg.fillStyle(obs.color, 1);
+          eg.fillRoundedRect(obs.x + 2, obs.y + 2, obs.w - 4, obs.h - 4, 5);
+          eg.lineStyle(2, 0xe0f2fe, 0.9);
+          eg.strokeRect(obs.x + 7, obs.y + 7, obs.w - 14, obs.h - 14);
+          eg.fillStyle(0x090d16, 0.75);
+          eg.fillRect(obs.x + 12, obs.y + 12, obs.w - 24, obs.h - 24);
         }
       }
 
+      // 11. Robot jugador con aspecto cibernético mejorado
       const p = this.player;
-      const floorY = this.getCurrentFloorY();
+      const floorY = p.lane === 'UPPER' ? LANE_Y.UPPER : LANE_Y.STREET;
       const showPlayer =
         this.invulnFlashTimer <= 0 || Math.floor(this.invulnFlashTimer * 18) % 2 === 0;
 
       if (showPlayer) {
-        const bodyColor = this.doubleScoreTimer > 0 ? 0xe879f9 : theme.accent;
+        const neonCore = this.doubleScoreTimer > 0 ? 0xe879f9 : theme.accent;
+        const neonTrim = theme.secondary;
+
         if (p.state === 'SLIDING') {
-          eg.fillStyle(bodyColor, 1);
-          eg.fillRoundedRect(p.x, floorY - 32, 54, 32, 8);
-          eg.fillStyle(0xfbbf24, 1);
-          eg.fillRect(p.x + 36, floorY - 24, 14, 7);
+          const slideY = floorY - 30;
+          eg.fillStyle(neonTrim, 0.45);
+          eg.fillTriangle(p.x - 16, slideY + 14, p.x + 4, slideY + 8, p.x + 4, slideY + 22);
+
+          eg.fillStyle(0x1e293b, 1);
+          eg.fillRoundedRect(p.x + 2, slideY + 4, 52, 23, 8);
+          eg.lineStyle(2, neonCore, 1);
+          eg.strokeRoundedRect(p.x + 2, slideY + 4, 52, 23, 8);
+
+          eg.fillStyle(0x090218, 1);
+          eg.fillRoundedRect(p.x + 29, slideY + 7, 21, 11, 5);
+          eg.fillStyle(neonCore, 1);
+          eg.fillRoundedRect(p.x + 34, slideY + 10, 14, 5, 2);
+
+          eg.fillStyle(neonTrim, 1);
+          eg.fillRoundedRect(p.x + 6, slideY + 25, 16, 4, 2);
+          eg.fillRoundedRect(p.x + 34, slideY + 25, 16, 4, 2);
         } else {
-          eg.fillStyle(bodyColor, 1);
-          eg.fillRoundedRect(p.x, p.y, 46, 64, 10);
-          eg.fillStyle(0x091326, 1);
-          eg.fillRoundedRect(p.x + 6, p.y + 6, 34, 52, 6);
-          eg.fillStyle(0xfbbf24, 1);
-          eg.fillRect(p.x + 26, p.y + 14, 14, 8);
+          const stride = p.state === 'JUMPING' ? 3.5 : Math.sin(this.animTime * 16) * 4;
+          const isDoubleJumpJetActive = p.state === 'JUMPING' && p.jumpsUsed >= 2;
+          const jetFlameLen = isDoubleJumpJetActive
+            ? 18 + Math.sin(this.animTime * 42) * 7
+            : 0;
+
+          // Mochila Jet Pack en la espalda del robot
+          eg.fillStyle(isDoubleJumpJetActive ? 0x1e1b4b : 0x334155, 1);
+          eg.fillRoundedRect(p.x - 1, p.y + 22, 11, 23, 4);
+          eg.lineStyle(2, isDoubleJumpJetActive ? neonCore : 0x64748b, 0.95);
+          eg.strokeRoundedRect(p.x - 1, p.y + 22, 11, 23, 4);
+          eg.fillStyle(isDoubleJumpJetActive ? neonCore : 0x475569, 1);
+          eg.fillRect(p.x + 1, p.y + 27, 7, 4);
+          eg.fillStyle(0x0f172a, 1);
+          eg.fillRect(p.x + 1, p.y + 44, 7, 3);
+
+          // Llama potente del jet pack solo cuando está activo el doble salto
+          if (isDoubleJumpJetActive) {
+            eg.fillStyle(neonTrim, 0.45);
+            eg.fillCircle(p.x + 4.5, p.y + 52, 10 + Math.sin(this.animTime * 36) * 2.5);
+            eg.fillStyle(neonTrim, 0.95);
+            eg.fillTriangle(
+              p.x - 2,
+              p.y + 47,
+              p.x + 11,
+              p.y + 47,
+              p.x + 4.5,
+              p.y + 47 + jetFlameLen
+            );
+            eg.fillStyle(0xfef08a, 1);
+            eg.fillTriangle(
+              p.x + 1.5,
+              p.y + 47,
+              p.x + 7.5,
+              p.y + 47,
+              p.x + 4.5,
+              p.y + 47 + jetFlameLen * 0.65
+            );
+          }
+
+          eg.fillStyle(0x334155, 1);
+          eg.fillRoundedRect(p.x + 12, p.y + 47, 9, 13 + Math.max(0, stride), 3);
+          eg.fillRoundedRect(p.x + 27, p.y + 47, 9, 13 + Math.max(0, -stride), 3);
+
+          eg.fillStyle(0x0f172a, 1);
+          eg.fillRoundedRect(p.x + 9, p.y + 56 + Math.max(0, stride), 15, 7, 3);
+          eg.fillRoundedRect(p.x + 25, p.y + 56 + Math.max(0, -stride), 15, 7, 3);
+          eg.fillStyle(neonCore, 1);
+          eg.fillRect(p.x + 10, p.y + 61 + Math.max(0, stride), 13, 2);
+          eg.fillRect(p.x + 26, p.y + 61 + Math.max(0, -stride), 13, 2);
+
+          eg.fillStyle(0x475569, 1);
+          eg.fillRoundedRect(p.x + 5, p.y + 25, 8, 20, 4);
+
+          eg.fillStyle(0x1e293b, 1);
+          eg.fillRoundedRect(p.x + 9, p.y + 23, 30, 27, 7);
+          eg.lineStyle(2, neonCore, 0.95);
+          eg.strokeRoundedRect(p.x + 9, p.y + 23, 30, 27, 7);
+
+          eg.fillStyle(0x090218, 1);
+          eg.fillRoundedRect(p.x + 15, p.y + 28, 18, 14, 4);
+          eg.fillStyle(neonTrim, 1);
+          eg.fillCircle(p.x + 24, p.y + 35, 4);
+          eg.fillStyle(neonCore, 1);
+          eg.fillCircle(p.x + 24, p.y + 35, 2);
+
+          eg.fillStyle(0x64748b, 1);
+          eg.fillRoundedRect(p.x + 33, p.y + 24, 9, 21, 4);
+          eg.fillStyle(neonTrim, 1);
+          eg.fillRoundedRect(p.x + 33, p.y + 23, 9, 5, 2);
+
+          eg.fillStyle(0xf1f5f9, 1);
+          eg.fillRoundedRect(p.x + 8, p.y + 4, 32, 22, 9);
+          eg.lineStyle(2, neonCore, 1);
+          eg.strokeRoundedRect(p.x + 8, p.y + 4, 32, 22, 9);
+
+          eg.fillStyle(0x090218, 1);
+          eg.fillRoundedRect(p.x + 13, p.y + 9, 25, 11, 5);
+          eg.fillStyle(neonCore, 1);
+          eg.fillRoundedRect(p.x + 16, p.y + 12, 19, 4, 2);
+
+          eg.fillStyle(neonTrim, 1);
+          eg.fillRoundedRect(p.x + 10, p.y + 11, 4, 8, 2);
         }
 
-        // Indicador visual de doble salto disponible cuando está en el aire
         if (p.state === 'JUMPING' && p.jumpsUsed < p.maxJumps) {
-          eg.lineStyle(2, 0xfbbf24, 0.85);
-          eg.lineBetween(p.x + 8, p.y + 68, p.x + 38, p.y + 68);
+          eg.lineStyle(2, 0xfbbf24, 0.9);
+          eg.lineBetween(p.x + 10, p.y + 70, p.x + 38, p.y + 70);
         }
 
         if (this.hasShield) {
@@ -1596,16 +1800,15 @@ window.NeonRunnerCreateScenes = function (dependencies) {
           if (p.state === 'SLIDING') {
             eg.strokeRoundedRect(p.x - 5, floorY - 37, 64, 40, 12);
           } else {
-            eg.strokeRoundedRect(p.x - 6, p.y - 6, 58, 76, 14);
+            eg.strokeRoundedRect(p.x - 6, p.y - 8, 58, 78, 14);
           }
         }
       }
 
-      // Barras visuales de potenciadores temporales activos en la esquina superior izquierda
       let barY = 18;
       if (this.doubleScoreTimer > 0) {
         const ratio = Phaser.Math.Clamp(this.doubleScoreTimer / 10, 0, 1);
-        eg.fillStyle(0x0f172a, 0.8);
+        eg.fillStyle(0x110726, 0.85);
         eg.fillRoundedRect(18, barY, 150, 12, 6);
         eg.fillStyle(0xe879f9, 0.95);
         eg.fillRoundedRect(20, barY + 2, 146 * ratio, 8, 4);
@@ -1613,9 +1816,9 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       }
       if (this.magnetTimer > 0) {
         const ratio = Phaser.Math.Clamp(this.magnetTimer / 10, 0, 1);
-        eg.fillStyle(0x0f172a, 0.8);
+        eg.fillStyle(0x110726, 0.85);
         eg.fillRoundedRect(18, barY, 150, 12, 6);
-        eg.fillStyle(0x00e5ff, 0.95);
+        eg.fillStyle(0x00f5ff, 0.95);
         eg.fillRoundedRect(20, barY + 2, 146 * ratio, 8, 4);
       }
 
@@ -1648,24 +1851,34 @@ window.NeonRunnerCreateScenes = function (dependencies) {
     drawSkylineLayer(g, buildings, bodyColor, windowColor, drawNeonEdges) {
       for (const b of buildings) {
         const topY = LANE_Y.STREET - b.h;
-        g.fillStyle(bodyColor, 0.92);
+        g.fillStyle(bodyColor, 1);
         g.fillRect(b.x, topY, b.w, b.h);
 
+        if (b.roofType === 1) {
+          g.fillRect(b.x + 12, topY - 14, b.w - 24, 14);
+        } else if (b.roofType === 2) {
+          g.fillTriangle(b.x, topY, b.x + b.w, topY, b.x + b.w / 2, topY - 18);
+        }
+
         if (drawNeonEdges) {
-          g.lineStyle(1, windowColor, 0.35);
+          g.lineStyle(1.5, windowColor, 0.45);
           g.strokeRect(b.x, topY, b.w, b.h);
           if (b.hasAntenna) {
-            g.lineBetween(b.x + b.w / 2, topY, b.x + b.w / 2, topY - 22);
-            g.fillStyle(0xff2a85, 0.85);
-            g.fillCircle(b.x + b.w / 2, topY - 24, 3);
+            g.lineBetween(b.x + b.w / 2, topY, b.x + b.w / 2, topY - 26);
+            g.fillStyle(0xff2a85, 0.95);
+            g.fillCircle(b.x + b.w / 2, topY - 28, 3.5);
+          }
+          if (b.hasNeonSign) {
+            g.fillStyle(b.signColor, 0.85);
+            g.fillRoundedRect(b.x + 8, topY + 18, b.w - 16, 7, 2);
           }
         }
 
-        g.fillStyle(windowColor, drawNeonEdges ? 0.3 : 0.16);
+        g.fillStyle(windowColor, drawNeonEdges ? 0.34 : 0.18);
         for (let r = 0; r < b.windowRows; r++) {
           for (let c = 0; c < b.windowCols; c++) {
             if ((r + c + Math.floor(b.w)) % 3 === 0) {
-              g.fillRect(b.x + 10 + c * 18, topY + 12 + r * 24, 8, 12);
+              g.fillRect(b.x + 10 + c * 17, topY + 30 + r * 22, 8, 11);
             }
           }
         }

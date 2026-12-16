@@ -1,0 +1,646 @@
+/* ==========================================================================
+   1. VARIABLES Y TEMAS DE COLOR PARA MEJOR LECTURA
+   ========================================================================== */
+:root,
+[data-theme="cyber"] {
+  --bg-page: #070b14;
+  --bg-surface: #0f172a;
+  --bg-surface-alt: #16213a;
+  --border-color: #243456;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --accent-primary: #00e5ff;
+  --accent-secondary: #ff2a85;
+  --accent-highlight: #fbbf24;
+  --accent-coin: #facc15;
+  --accent-level: #34d399;
+  --btn-text-dark: #06101d;
+  --shadow-glow: 0 8px 28px rgba(0, 229, 255, 0.14);
+}
+
+[data-theme="light"] {
+  --bg-page: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #e2e8f0;
+  --border-color: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --accent-primary: #0284c7;
+  --accent-secondary: #e11d48;
+  --accent-highlight: #d97706;
+  --accent-coin: #ca8a04;
+  --accent-level: #059669;
+  --btn-text-dark: #ffffff;
+  --shadow-glow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="solar"] {
+  --bg-page: #181410;
+  --bg-surface: #241e18;
+  --bg-surface-alt: #322920;
+  --border-color: #4d3f32;
+  --text-primary: #fef3c7;
+  --text-secondary: #d6c3a5;
+  --accent-primary: #f59e0b;
+  --accent-secondary: #ef4444;
+  --accent-highlight: #34d399;
+  --accent-coin: #fbbf24;
+  --accent-level: #38bdf8;
+  --btn-text-dark: #181410;
+  --shadow-glow: 0 8px 28px rgba(245, 158, 11, 0.14);
+}
+
+/* ==========================================================================
+   2. RESET Y SOPORTE LIBRE DE ROTACIÓN EN MÓVILES Y TABLETS
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+  width: 100%;
+  max-width: 100vw;
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.4;
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: clip;
+  touch-action: manipulation;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+/* ==========================================================================
+   3. ESTRUCTURA GENERAL Y HEADER
+   ========================================================================== */
+.page-wrapper {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.site-header {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  box-shadow: var(--shadow-glow);
+}
+
+.brand-logo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 2px solid var(--accent-primary);
+  transition: transform 0.25s ease;
+}
+
+@keyframes logoPulseSpin {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  45% {
+    transform: scale(1.22) rotate(14deg);
+  }
+  75% {
+    transform: scale(0.95) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.brand-logo-link.logo-clicked .brand-logo {
+  animation: logoPulseSpin 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand-kicker {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent-primary);
+}
+
+.brand-titles h1 {
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.status-pill {
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.status-pill.connected {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+/* ==========================================================================
+   4. BOTONES, SELECTORES Y HUD DE PARTIDA
+   ========================================================================== */
+.ui-select,
+.ui-btn {
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.ui-btn:hover,
+.ui-select:hover {
+  border-color: var(--accent-primary);
+}
+
+.ui-btn:active {
+  transform: scale(0.95);
+}
+
+.ui-btn-primary {
+  background: var(--accent-primary);
+  color: var(--btn-text-dark);
+  border-color: var(--accent-primary);
+}
+
+.ui-btn-accent {
+  background: var(--accent-secondary);
+  color: #ffffff;
+  border-color: var(--accent-secondary);
+}
+
+.hud-toolbar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.score-panel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.score-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.score-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: var(--text-secondary);
+}
+
+.score-value {
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-value.level-val {
+  color: var(--accent-level);
+}
+
+.score-value.coin-val {
+  color: var(--accent-coin);
+}
+
+.score-value.highlight {
+  color: var(--accent-highlight);
+}
+
+.score-state {
+  font-size: 0.85rem;
+  color: var(--accent-primary);
+}
+
+.game-nav-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   5. ARENA DE JUEGO Y BARRA DE BOTONES TÁCTILES FUERA DE LA PANTALLA DEL JUEGO
+   ========================================================================== */
+.arena-layout {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.game-stage-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 1280px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid var(--border-color);
+  background: #050811;
+  box-shadow: var(--shadow-glow);
+}
+
+.phaser-container {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 14 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phaser-container:focus {
+  outline: none;
+}
+
+.phaser-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  aspect-ratio: 14 / 9;
+  object-fit: contain;
+}
+
+.lives-indicator {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  padding: 4px 8px;
+  border: 1px solid var(--accent-secondary);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fb7185;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.toast-banner {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  border: 1px solid var(--accent-primary);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  z-index: 30;
+  text-align: right;
+  max-width: min(78%, 360px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toast-banner.visible {
+  opacity: 1;
+}
+
+.fallback-banner {
+  position: relative;
+  z-index: 25;
+  background: rgba(15, 23, 42, 0.96);
+  color: #f8fafc;
+  border: 1px solid var(--accent-secondary);
+  border-radius: 10px;
+  padding: 16px 20px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: center;
+  max-width: 540px;
+  margin: 16px;
+}
+
+/* Barra externa de botones táctiles (SOLO Saltar y Bajar): NUNCA se superpone sobre el juego */
+.touch-action-bar {
+  display: none;
+  width: 100%;
+  max-width: 1280px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 8px 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.virtual-action-btn {
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--border-color);
+  background: var(--bg-surface-alt);
+  color: var(--text-primary);
+  font-weight: 800;
+  font-size: 0.84rem;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.virtual-action-btn.jump-btn {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.virtual-action-btn.slide-btn {
+  border-color: var(--accent-secondary);
+  color: var(--accent-secondary);
+}
+
+.virtual-action-btn:active,
+.virtual-action-btn.is-pressed {
+  transform: scale(0.95);
+  background: var(--accent-primary);
+  color: var(--btn-text-dark);
+  border-color: var(--accent-primary);
+}
+
+.virtual-action-btn.slide-btn:active,
+.virtual-action-btn.slide-btn.is-pressed {
+  background: var(--accent-secondary);
+  color: #ffffff;
+  border-color: var(--accent-secondary);
+}
+
+/* ==========================================================================
+   6. ADAPTACIÓN RESPONSIVE PARA CELULARES Y TABLETS (ROTACIÓN LIBRE VERTICAL/HORIZONTAL)
+   ========================================================================== */
+@media (max-width: 1024px), (pointer: coarse) {
+  .touch-action-bar {
+    display: grid;
+  }
+
+  .site-footer {
+    margin-top: 48px;
+  }
+
+  .page-wrapper {
+    padding: 6px 8px 10px;
+    gap: 6px;
+  }
+
+  .site-header {
+    padding: 6px 10px;
+  }
+
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand-titles h1 {
+    font-size: 1rem;
+  }
+
+  .hud-toolbar {
+    padding: 6px 10px;
+  }
+
+  .score-panel {
+    gap: 10px;
+  }
+
+  .score-value {
+    font-size: 0.96rem;
+  }
+
+  .phaser-container {
+    height: auto;
+    aspect-ratio: 14 / 9;
+  }
+
+  .toast-banner {
+    max-width: calc(100% - 24px);
+    padding: 4px 8px;
+    font-size: 0.68rem;
+  }
+
+  .lives-indicator {
+    font-size: 0.7rem;
+  }
+
+  .instructions-card {
+    display: none;
+  }
+}
+
+/* Orientación horizontal en celulares y tablets */
+@media (orientation: landscape) and (max-height: 620px) {
+  .page-wrapper {
+    padding: 4px 8px 6px;
+    gap: 5px;
+  }
+
+  .game-stage-wrapper,
+  .touch-action-bar {
+    width: min(100%, calc((100dvh - 170px) * 14 / 9));
+  }
+
+  .site-header .brand-kicker,
+  .site-header .status-pill,
+  .instructions-card,
+  .site-footer {
+    display: none;
+  }
+
+  .site-header,
+  .hud-toolbar {
+    padding: 4px 10px;
+    border-radius: 8px;
+  }
+
+  .phaser-container {
+    height: auto;
+    aspect-ratio: 14 / 9;
+  }
+
+  .touch-action-bar {
+    padding: 5px 8px;
+    gap: 8px;
+  }
+
+  .virtual-action-btn {
+    min-height: 44px;
+    font-size: 0.76rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .status-pill,
+  .btn-label,
+  .state-card {
+    display: none;
+  }
+
+  .phaser-container {
+    height: auto;
+    aspect-ratio: 14 / 9;
+  }
+
+  .virtual-action-btn {
+    min-height: 50px;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 480px), (orientation: landscape) and (max-height: 620px) {
+  .touch-action-bar {
+    grid-template-areas: "slide jump";
+  }
+
+  #vBtnSlide {
+    grid-area: slide;
+  }
+
+  #vBtnJump {
+    grid-area: jump;
+  }
+}
+
+/* ==========================================================================
+   7. INSTRUCCIONES Y FOOTER
+   ========================================================================== */
+.instructions-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+
+.instructions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+kbd {
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.76rem;
+  color: var(--text-primary);
+}
+
+.site-footer {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.88rem;
+  transition: color 0.2s ease, transform 0.15s ease;
+}
+
+.footer-link:hover {
+  color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.github-icon {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}

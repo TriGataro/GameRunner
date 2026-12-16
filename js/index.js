@@ -4,11 +4,10 @@
  * Autor: Trigataro (https://trigataro.github.io/GameRunner/)
  * Características:
  *  - Motor Phaser 4 con escalado fluido y rotación libre en celulares y tablets.
- *  - Botones táctiles externos (Saltar y Bajar) sin superponer la pantalla.
+ *  - Botones táctiles externos (Saltar y Deslizar) sin superponer la pantalla.
  *  - Sonidos sintetizados mejorados con capas armónicas, sub-bajo y ruido filtrado.
- *  - Tres alturas de recorrido: Nivel Superior (elevado), Calle y Subterráneo.
- *  - Rampas ascendentes para subir al nivel superior y rampas descendentes
- *    para bajar al subterráneo.
+ *  - Dos alturas de recorrido: Calle y Nivel Superior (elevado).
+ *  - Rampas ascendentes para subir al nivel superior.
  *  - Cambio dinámico de fondo y paleta visual cada vez que sube de nivel.
  * ============================================================================
  */
@@ -499,6 +498,10 @@
     setupThemeSelector();
     setupLogoAnimation();
     setupShareButton();
+    if (AppState.soundEnabled) {
+      SoundFX.unlock();
+      SoundFX.startMusic();
+    }
     setupGamepadDetection();
     setupMobileVirtualControls();
     setupNavigationButtons();

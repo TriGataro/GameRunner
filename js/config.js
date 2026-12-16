@@ -7,11 +7,10 @@
     SOUND: 'trigataro_neon_runner_sound_p4'
   };
 
-  // Coordenadas verticales de los 3 planos de juego
+  // Coordenadas verticales de los dos planos de juego
   const LANE_Y = {
-    UPPER: 205,        // Plataforma superior elevada
-    STREET: 425,       // Pista principal de calle
-    UNDERGROUND: 680   // Pista subterránea
+    UPPER: 318,        // Plataforma flotante accesible con salto / doble salto / trampolín
+    STREET: 490        // Pista principal de calle
   };
 
   const GAME_CONFIG = {
@@ -20,6 +19,7 @@
     GRAVITY: 2300,
     JUMP_FORCE_PRIMARY: -810,
     JUMP_FORCE_DOUBLE: -700,
+    TRAMPOLINE_FORCE: -1020, // Impulso alto controlado para no sobrepasar el techo (y >= 46)
     BASE_SPEED: 440,
     MAX_SPEED: 980,
     POINTS_PER_LEVEL: 900,
@@ -29,21 +29,24 @@
   const SPAWN_SPACING = {
     OBSTACLE_GAP: 225,
     OBSTACLE_WIDTH: 78,
-    RAMP_CLEARANCE: 145,
+    TRAMPOLINE_CLEARANCE: 130,
     COLLECTIBLE_CLEARANCE: 175
   };
 
   const CYBER_CITY_THEME = {
-    name: 'Neón Digital',
-    skyTop: 0x02040d,
-    skyMid: 0x08132b,
-    skyBottom: 0x170b32,
-    farBuilding: 0x080b1a,
-    nearBuilding: 0x10142b,
-    accent: 0x29f2ff,
-    secondary: 0xff32b9,
-    streetFill: 0x070b16,
-    subFill: 0x02050d
+    name: 'Retrowave Neon',
+    skyTop: 0x090218,
+    skyMid: 0x1e0836,
+    skyBottom: 0x4c1059,
+    sunTop: 0xffd166,
+    sunMid: 0xff4d6d,
+    sunBottom: 0xb5179e,
+    farBuilding: 0x120726,
+    nearBuilding: 0x1b0b3b,
+    accent: 0x00f5ff,
+    secondary: 0xff2a85,
+    tertiary: 0xfbbf24,
+    streetFill: 0x090414
   };
 
   const AppState = {
