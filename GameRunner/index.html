@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="cyber">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="Neon Runner: videojuego Endless Runner en Phaser 3 creado por Trigataro con rampas a niveles superiores y subterráneos, fondos dinámicos por nivel y controles táctiles." />
+  <meta name="keywords" content="Endless Runner, Phaser 3, juego web, Trigataro, HTML5, arcade, rampas, subterráneo" />
+  <meta name="author" content="Trigataro" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- Open Graph / Metadata social -->
+  <meta property="og:title" content="Neon Runner — Endless Runner | Trigataro" />
+  <meta property="og:description" content="Sube por rampas aéreas, desciende a túneles subterráneos y supera niveles con fondos dinámicos en este Endless Runner." />
+  <meta property="og:image" content="https://trigataro.github.io/PersonalProyects/img/logo.png" />
+  <meta property="og:url" content="https://trigataro.github.io/PersonalProyects/" />
+  <meta property="og:type" content="website" />
+
+  <title>Neon Runner — Endless Runner | Trigataro</title>
+  <link rel="icon" type="image/png" href="https://trigataro.github.io/PersonalProyects/img/logo.png" />
+  <link rel="apple-touch-icon" href="https://trigataro.github.io/PersonalProyects/img/logo.png" />
+  <link rel="stylesheet" href="styles/style.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <!-- Encabezado principal compacto y adaptable -->
+    <header class="site-header">
+      <div class="brand-group">
+        <a
+          id="brandLogoLink"
+          class="brand-logo-link"
+          href="https://trigataro.github.io/PersonalProyects/"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Visitar proyectos personales de Trigataro"
+        >
+          <img
+            src="https://trigataro.github.io/PersonalProyects/img/logo.png"
+            alt="Logo de Trigataro"
+            class="brand-logo"
+          />
+          <div class="brand-titles">
+            <span class="brand-kicker">TRIGATARO ARCADE</span>
+            <h1>NEON RUNNER</h1>
+          </div>
+        </a>
+      </div>
+
+      <div class="header-actions">
+        <span id="gamepadBadge" class="status-pill" title="Estado de mando físico">
+          🎮 Sin mando
+        </span>
+
+        <button id="soundToggleBtn" type="button" class="ui-btn" title="Activar o silenciar sonido (Tecla M)">
+          🔊 <span class="btn-label">Sonido: ON</span>
+        </button>
+
+        <label class="theme-selector-label" for="themeSelect">
+          <span class="sr-only">Tema de color</span>
+          <select id="themeSelect" class="ui-select" aria-label="Seleccionar tema de color">
+            <option value="cyber">Tema: Cyber Oscuro</option>
+            <option value="light">Tema: Lectura Clara</option>
+            <option value="solar">Tema: Contraste Ámbar</option>
+          </select>
+        </label>
+
+        <button id="shareBtn" type="button" class="ui-btn ui-btn-accent" title="Compartir juego">
+          Compartir
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra HUD de estadísticas, nivel y botones de control -->
+    <section class="hud-toolbar" aria-label="Controles de partida y puntuación">
+      <div class="score-panel">
+        <div class="score-card">
+          <span class="score-label">NIVEL</span>
+          <strong id="levelDisplay" class="score-value level-val">01 · CALLE</strong>
+        </div>
+        <div class="score-card">
+          <span class="score-label">PUNTOS</span>
+          <strong id="scoreDisplay" class="score-value">00000</strong>
+        </div>
+        <div class="score-card">
+          <span class="score-label">MONEDAS</span>
+          <strong id="coinsDisplay" class="score-value coin-val">000</strong>
+        </div>
+        <div class="score-card">
+          <span class="score-label">RÉCORD</span>
+          <strong id="highScoreDisplay" class="score-value highlight">00000</strong>
+        </div>
+        <div class="score-card state-card">
+          <span class="score-label">ESTADO</span>
+          <strong id="playerStateDisplay" class="score-state">MENÚ</strong>
+        </div>
+      </div>
+
+      <div class="game-nav-buttons">
+        <button id="menuBtn" type="button" class="ui-btn">Menú</button>
+        <button id="pauseBtn" type="button" class="ui-btn">Pausar</button>
+        <button id="restartBtn" type="button" class="ui-btn ui-btn-primary">Reiniciar</button>
+      </div>
+    </section>
+
+    <!-- Arena principal con juego ampliado y controles táctiles izquierda/derecha -->
+    <main class="arena-layout">
+      <!-- Contenedor de Phaser 3 a pantalla ancha -->
+      <div class="game-stage-wrapper">
+        <div id="phaser-game" class="phaser-container" tabindex="0" aria-label="Lienzo del juego Endless Runner"></div>
+        <div id="toastMessage" class="toast-banner" role="status" aria-live="polite"></div>
+
+        <!-- Panel táctil izquierdo: Virtual Joystick -->
+        <aside class="touch-side touch-left" aria-label="Joystick virtual izquierdo">
+          <div id="virtualJoystickBase" class="joystick-base">
+            <div id="virtualJoystickStick" class="joystick-stick"></div>
+          </div>
+          <span class="touch-hint">Mover / Bajar</span>
+        </aside>
+
+        <!-- Panel táctil derecho: Botones virtuales -->
+        <aside class="touch-side touch-right" aria-label="Botones virtuales derechos">
+          <button id="vBtnJump" type="button" class="virtual-action-btn jump-btn" aria-label="Saltar o subir">
+            ▲<br /><span>SALTAR</span>
+          </button>
+          <button id="vBtnSlide" type="button" class="virtual-action-btn slide-btn" aria-label="Deslizarse o bajar">
+            ▼<br /><span>BAJAR</span>
+          </button>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Guía rápida (visible en escritorio) -->
+    <section class="instructions-card" aria-label="Controles e información">
+      <div class="instructions-grid">
+        <div>
+          <strong>Controles:</strong> <kbd>W</kbd>/<kbd>↑</kbd>/<kbd>Espacio</kbd> Saltar (Doble salto) ·
+          <kbd>S</kbd>/<kbd>↓</kbd> Deslizar / Bajar rampa · <kbd>A</kbd>/<kbd>D</kbd> o <kbd>←</kbd>/<kbd>→</kbd> Mover ·
+          <kbd>P</kbd> Pausar · <kbd>M</kbd> Silenciar.
+        </div>
+        <div>
+          <strong>Rutas y Niveles:</strong> Usa las <strong>Rampas Ascendentes (▲)</strong> para subir al nivel elevado, las <strong>Rampas Descendentes (▼)</strong> para bajar al subterráneo y supera cada umbral de puntos para cambiar el mundo.
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer requerido -->
+    <footer class="site-footer">
+      <a
+        class="footer-link"
+        href="https://trigataro.github.io/PersonalProyects/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg class="github-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+        </svg>
+        <span>Página hecha por Trigataro</span>
+      </a>
+    </footer>
+  </div>
+
+  <!-- Última versión estable de Phaser 3 desde CDN oficial -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.88.2/dist/phaser.min.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>

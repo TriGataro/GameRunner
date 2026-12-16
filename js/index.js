@@ -2,6 +2,12 @@
  * ============================================================================
  * NEON RUNNER — ENDLESS RUNNER EN PHASER 3
  * Autor: Trigataro (https://trigataro.github.io/PersonalProyects/)
+ * Características:
+ *  - Escenario ampliado y responsive para celulares (vertical/horizontal) y PC.
+ *  - Tres alturas de recorrido: Nivel Superior (elevado), Calle y Subterráneo.
+ *  - Rampas ascendentes para subir al nivel superior y rampas descendentes
+ *    para bajar al subterráneo.
+ *  - Cambio dinámico de fondo y paleta visual cada vez que sube de nivel.
  * ============================================================================
  */
 
@@ -9,29 +15,112 @@
   'use strict';
 
   // ==========================================================================
-  // 1. CONSTANTES DE CONFIGURACIÓN Y ALMACENAMIENTO
+  // 1. CONSTANTES DE CONFIGURACIÓN, NIVELES Y ALMACENAMIENTO
   // ==========================================================================
   const STORAGE_KEYS = {
-    HIGH_SCORE: 'trigataro_neon_runner_highscore_v1',
-    THEME: 'trigataro_neon_runner_theme_v1',
-    SOUND: 'trigataro_neon_runner_sound_v1'
+    HIGH_SCORE: 'trigataro_neon_runner_highscore_v2',
+    THEME: 'trigataro_neon_runner_theme_v2',
+    SOUND: 'trigataro_neon_runner_sound_v2'
+  };
+
+  // Coordenadas verticales de los 3 planos de juego
+  const LANE_Y = {
+    UPPER: 255,        // Plataforma superior elevada
+    STREET: 425,       // Pista principal de calle
+    UNDERGROUND: 565   // Pista subterránea
   };
 
   const GAME_CONFIG = {
-    WIDTH: 960,
-    HEIGHT: 540,
-    GROUND_Y: 465,
-    GRAVITY: 2250,
-    JUMP_FORCE_PRIMARY: -790,
-    JUMP_FORCE_DOUBLE: -690,
-    BASE_SPEED: 430,
-    MAX_SPEED: 940
+    WIDTH: 1120,
+    HEIGHT: 630,
+    GRAVITY: 2300,
+    JUMP_FORCE_PRIMARY: -810,
+    JUMP_FORCE_DOUBLE: -700,
+    BASE_SPEED: 440,
+    MAX_SPEED: 980,
+    POINTS_PER_LEVEL: 900
   };
+
+  // Temas visuales del escenario que rotan al subir de nivel
+  const LEVEL_THEMES = [
+    {
+      name: 'Ciberciudad Neón',
+      skyTop: 0x050816,
+      skyMid: 0x0c1433,
+      skyBottom: 0x1a1040,
+      sunOuter: 0xff2a85,
+      sunInner: 0xfbbf24,
+      farBuilding: 0x0d1833,
+      nearBuilding: 0x13264d,
+      accent: 0x00e5ff,
+      secondary: 0xff2a85,
+      streetFill: 0x0b1326,
+      subFill: 0x060913
+    },
+    {
+      name: 'Atardecer Synthwave',
+      skyTop: 0x1f0924,
+      skyMid: 0x4c1238,
+      skyBottom: 0x832136,
+      sunOuter: 0xf97316,
+      sunInner: 0xfef08a,
+      farBuilding: 0x260d2b,
+      nearBuilding: 0x3b1338,
+      accent: 0xfbbf24,
+      secondary: 0xf43f5e,
+      streetFill: 0x1b0b1e,
+      subFill: 0x0f0512
+    },
+    {
+      name: 'Metrópoli Esmeralda',
+      skyTop: 0x031817,
+      skyMid: 0x06322f,
+      skyBottom: 0x0d4f48,
+      sunOuter: 0x10b981,
+      sunInner: 0xa7f3d0,
+      farBuilding: 0x072623,
+      nearBuilding: 0x0b3b36,
+      accent: 0x34d399,
+      secondary: 0x38bdf8,
+      streetFill: 0x061f1d,
+      subFill: 0x031110
+    },
+    {
+      name: 'Tormenta Carmesí',
+      skyTop: 0x19060c,
+      skyMid: 0x380b18,
+      skyBottom: 0x5c1125,
+      sunOuter: 0xef4444,
+      sunInner: 0xfdba74,
+      farBuilding: 0x240811,
+      nearBuilding: 0x3d0d1c,
+      accent: 0xfb7185,
+      secondary: 0xfacc15,
+      streetFill: 0x1a060c,
+      subFill: 0x0d0306
+    },
+    {
+      name: 'Horizonte Ártico',
+      skyTop: 0x07192c,
+      skyMid: 0x0e3356,
+      skyBottom: 0x1b5280,
+      sunOuter: 0x38bdf8,
+      sunInner: 0xe0f2fe,
+      farBuilding: 0x0a223b,
+      nearBuilding: 0x113659,
+      accent: 0x7dd3fc,
+      secondary: 0xc084fc,
+      streetFill: 0x081a2e,
+      subFill: 0x040d18
+    }
+  ];
 
   const AppState = {
     score: 0,
     coins: 0,
     highScore: 0,
+    level: 1,
+    currentZone: 'CALLE',
     soundEnabled: true,
     sessionOnlyStorage: false,
     storagePromptAsked: false,
@@ -55,6 +144,7 @@
 
   const DOM = {
     phaserContainer: document.getElementById('phaser-game'),
+    levelDisplay: document.getElementById('levelDisplay'),
     scoreDisplay: document.getElementById('scoreDisplay'),
     coinsDisplay: document.getElementById('coinsDisplay'),
     highScoreDisplay: document.getElementById('highScoreDisplay'),
@@ -78,7 +168,7 @@
   let toastTimeout = null;
 
   // ==========================================================================
-  // 2. MOTOR DE AUDIO ARCADE (WEB AUDIO API SIN ARCHIVOS EXTERNOS)
+  // 2. MOTOR DE AUDIO SINTETIZADO (WEB AUDIO API SIN ARCHIVOS EXTERNOS)
   // ==========================================================================
   const SoundFX = (() => {
     let ctx = null;
@@ -86,20 +176,17 @@
     let stepIndex = 0;
     let isBgmRunning = false;
 
-    // Línea de bajo synthwave en La menor (A1 - A2 - C2 - D2 - E2 - G2)
     const BASS_NOTES = [
       110.0, 220.0, 110.0, 220.0,
       130.81, 261.63, 130.81, 261.63,
-      146.83, 293.66, 164.81, 329.63,
-      196.0, 164.81, 146.83, 130.81
+      146.83, 293.66, 146.83, 293.66,
+      164.81, 196.0, 146.83, 130.81
     ];
 
     function ensureContext() {
       if (!ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) {
-          ctx = new AudioCtx();
-        }
+        if (AudioCtx) ctx = new AudioCtx();
       }
       if (ctx && ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
@@ -118,13 +205,13 @@
 
       osc.type = type;
       osc.frequency.setValueAtTime(freqStart, now);
-      if (freqEnd !== freqStart) {
+      if (freqEnd && freqEnd !== freqStart) {
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
       }
 
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
 
       osc.connect(gain);
       gain.connect(audio.destination);
@@ -139,59 +226,56 @@
       },
       jump(isDouble = false) {
         if (isDouble) {
-          playTone(380, 760, 0.16, 'triangle', 0.14);
-          playTone(580, 980, 0.14, 'sine', 0.10, 0.05);
+          playTone(360, 740, 0.16, 'triangle', 0.14);
+          playTone(540, 960, 0.14, 'sine', 0.1, 0.05);
         } else {
-          playTone(230, 540, 0.15, 'square', 0.09);
+          playTone(220, 520, 0.15, 'square', 0.1);
         }
       },
       slide() {
-        playTone(300, 110, 0.16, 'sawtooth', 0.08);
+        playTone(280, 95, 0.18, 'sawtooth', 0.09);
       },
-      coin() {
-        playTone(987.77, 987.77, 0.07, 'sine', 0.13, 0);
-        playTone(1318.51, 1318.51, 0.18, 'sine', 0.14, 0.065);
-      },
-      powerup(kind) {
-        if (kind === 'SHIELD') {
-          playTone(330, 440, 0.12, 'triangle', 0.14, 0);
-          playTone(440, 660, 0.14, 'triangle', 0.14, 0.09);
-          playTone(660, 880, 0.22, 'sine', 0.15, 0.18);
-        } else if (kind === 'DOUBLE_SCORE') {
-          playTone(523.25, 659.25, 0.10, 'square', 0.10, 0);
-          playTone(659.25, 783.99, 0.10, 'square', 0.10, 0.08);
-          playTone(783.99, 1046.5, 0.24, 'square', 0.11, 0.16);
+      ramp(direction) {
+        if (direction === 'UP') {
+          playTone(320, 680, 0.22, 'triangle', 0.11);
         } else {
-          playTone(420, 840, 0.15, 'sine', 0.14, 0);
-          playTone(620, 1240, 0.18, 'triangle', 0.12, 0.09);
+          playTone(460, 170, 0.22, 'triangle', 0.11);
         }
       },
+      levelUp() {
+        playTone(440, 554, 0.12, 'triangle', 0.14, 0);
+        playTone(554, 659, 0.12, 'triangle', 0.14, 0.09);
+        playTone(659, 880, 0.25, 'triangle', 0.16, 0.18);
+      },
+      coin() {
+        playTone(880, 1180, 0.09, 'sine', 0.12, 0);
+        playTone(1320, 1560, 0.12, 'sine', 0.1, 0.06);
+      },
+      powerup() {
+        playTone(330, 660, 0.12, 'triangle', 0.14, 0);
+        playTone(440, 880, 0.12, 'triangle', 0.14, 0.08);
+        playTone(660, 1320, 0.2, 'sine', 0.14, 0.16);
+      },
       shieldBreak() {
-        playTone(520, 140, 0.28, 'sawtooth', 0.15);
-        playTone(280, 90, 0.25, 'square', 0.11, 0.04);
+        playTone(520, 140, 0.26, 'sawtooth', 0.16);
       },
       crash() {
-        playTone(180, 42, 0.42, 'sawtooth', 0.18, 0);
-        playTone(120, 35, 0.48, 'square', 0.14, 0.05);
+        playTone(190, 42, 0.42, 'sawtooth', 0.18);
+        playTone(120, 35, 0.45, 'square', 0.14, 0.04);
       },
       startMusic() {
         if (isBgmRunning) return;
         isBgmRunning = true;
         stepIndex = 0;
-
-        bgmTimer = window.setInterval(() => {
+        bgmTimer = setInterval(() => {
           if (!AppState.soundEnabled || !gameInstance) return;
           const runner = gameInstance.scene.getScene('RunnerScene');
-          if (!runner || !runner.scene.isActive() || runner.isPaused || runner.isGameOver) {
-            return;
-          }
-          const freq = BASS_NOTES[stepIndex % BASS_NOTES.length];
-          playTone(freq, freq * 0.98, 0.14, 'triangle', 0.045);
-          if (stepIndex % 4 === 0) {
-            playTone(75, 36, 0.09, 'sine', 0.07);
-          }
+          if (!runner || !runner.scene.isActive() || runner.isPaused || runner.isGameOver) return;
+
+          const note = BASS_NOTES[stepIndex % BASS_NOTES.length];
+          playTone(note, note * 0.98, 0.14, 'triangle', 0.042);
           stepIndex += 1;
-        }, 175);
+        }, 190);
       },
       stopMusic() {
         isBgmRunning = false;
@@ -204,10 +288,9 @@
   })();
 
   // ==========================================================================
-  // 3. UTILIDADES DE INTERFAZ, SEGURIDAD Y LOCALSTORAGE
+  // 3. UTILIDADES DE INTERFAZ, ALMACENAMIENTO Y SEGURIDAD
   // ==========================================================================
-
-  function showToast(text, duration = 2400) {
+  function showToast(text, duration = 2300) {
     if (!DOM.toastMessage) return;
     DOM.toastMessage.textContent = text;
     DOM.toastMessage.classList.add('visible');
@@ -220,8 +303,8 @@
   function safeStorageGet(key, fallback = null) {
     if (AppState.sessionOnlyStorage) return fallback;
     try {
-      const value = window.localStorage.getItem(key);
-      return value !== null ? value : fallback;
+      const val = window.localStorage.getItem(key);
+      return val !== null ? val : fallback;
     } catch (_) {
       return fallback;
     }
@@ -235,16 +318,13 @@
     } catch (_) {
       if (!AppState.storagePromptAsked) {
         AppState.storagePromptAsked = true;
-        const keepInMemory = window.confirm(
-          'No se pudo guardar en el almacenamiento local del navegador (localStorage).\n\n' +
-          '¿Deseas continuar jugando guardando el récord temporalmente en esta sesión? ' +
-          '(Pulsa "Cancelar" para reintentar guardar más tarde).'
+        const keepSession = window.confirm(
+          'No se pudo guardar en localStorage (puede estar bloqueado por privacidad). ' +
+          '¿Deseas continuar guardando el progreso solo durante esta sesión?'
         );
-        if (keepInMemory) {
+        if (keepSession) {
           AppState.sessionOnlyStorage = true;
-          showToast('Modo sesión activado: el récord se mantendrá mientras no cierres la pestaña.');
-        } else {
-          AppState.storagePromptAsked = false;
+          showToast('Modo sesión activado.');
         }
       }
       return false;
@@ -252,24 +332,25 @@
   }
 
   function updateHudDisplays(stateLabel) {
+    if (DOM.levelDisplay) {
+      const lvlStr = String(AppState.level).padStart(2, '0');
+      DOM.levelDisplay.textContent = `${lvlStr} · ${AppState.currentZone}`;
+    }
     if (DOM.scoreDisplay) {
       DOM.scoreDisplay.textContent = String(Math.floor(AppState.score)).padStart(5, '0');
     }
     if (DOM.coinsDisplay) {
-      DOM.coinsDisplay.textContent = String(Math.floor(AppState.coins)).padStart(3, '0');
+      DOM.coinsDisplay.textContent = String(AppState.coins).padStart(3, '0');
     }
     if (DOM.highScoreDisplay) {
       DOM.highScoreDisplay.textContent = String(Math.floor(AppState.highScore)).padStart(5, '0');
     }
-    if (stateLabel && DOM.playerStateDisplay) {
+    if (DOM.playerStateDisplay && stateLabel) {
       DOM.playerStateDisplay.textContent = stateLabel;
     }
   }
 
   function focusGameStage() {
-    if (document.activeElement && typeof document.activeElement.blur === 'function') {
-      document.activeElement.blur();
-    }
     if (DOM.phaserContainer) {
       DOM.phaserContainer.focus({ preventScroll: true });
     }
@@ -277,140 +358,29 @@
 
   function toggleSoundState() {
     AppState.soundEnabled = !AppState.soundEnabled;
-    safeStorageSet(STORAGE_KEYS.SOUND, AppState.soundEnabled ? '1' : '0');
-    if (DOM.soundToggleBtn) {
-      DOM.soundToggleBtn.textContent = AppState.soundEnabled ? '🔊 Sonido: ON' : '🔇 Sonido: OFF';
-    }
     if (AppState.soundEnabled) {
       SoundFX.unlock();
       SoundFX.coin();
-      showToast('Sonido activado');
-    } else {
-      showToast('Sonido silenciado');
     }
+    if (DOM.soundToggleBtn) {
+      const label = DOM.soundToggleBtn.querySelector('.btn-label');
+      if (label) {
+        label.textContent = AppState.soundEnabled ? 'Sonido: ON' : 'Sonido: OFF';
+      } else {
+        DOM.soundToggleBtn.textContent = AppState.soundEnabled ? '🔊 Sonido: ON' : '🔇 Sonido: OFF';
+      }
+    }
+    safeStorageSet(STORAGE_KEYS.SOUND, AppState.soundEnabled ? '1' : '0');
+    showToast(AppState.soundEnabled ? 'Sonido activado' : 'Sonido silenciado');
     focusGameStage();
   }
 
   function setupProtectionAndGlobalKeyboard() {
-    ['selectstart', 'copy', 'cut', 'paste', 'contextmenu'].forEach((evtName) => {
-      document.addEventListener(evtName, (e) => {
+    ['copy', 'cut', 'paste', 'selectstart', 'contextmenu', 'dragstart'].forEach((evt) => {
+      document.addEventListener(evt, (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
         e.preventDefault();
       });
-    });
-
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        SoundFX.unlock();
-
-        if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'v', 'a'].includes(e.key.toLowerCase())) {
-          e.preventDefault();
-          return;
-        }
-
-        const code = e.code;
-        const key = (e.key || '').toLowerCase();
-
-        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
-          e.preventDefault();
-        }
-
-        const isUp = code === 'ArrowUp' || code === 'KeyW' || key === 'w' || key === 'arrowup';
-        const isDown = code === 'ArrowDown' || code === 'KeyS' || key === 's' || key === 'arrowdown';
-        const isLeft = code === 'ArrowLeft' || code === 'KeyA' || key === 'a' || key === 'arrowleft';
-        const isRight = code === 'ArrowRight' || code === 'KeyD' || key === 'd' || key === 'arrowright';
-        const isSpace = code === 'Space' || key === ' ';
-        const isEnter = code === 'Enter' || key === 'enter';
-        const isPause = code === 'KeyP' || key === 'p';
-        const isHitbox = code === 'KeyH' || key === 'h';
-        const isMute = code === 'KeyM' || key === 'm';
-
-        if (isLeft) AppState.keyboardInput.left = true;
-        if (isRight) AppState.keyboardInput.right = true;
-        if (isDown) AppState.keyboardInput.down = true;
-
-        if ((isUp || isSpace) && !e.repeat) {
-          AppState.keyboardInput.up = true;
-          AppState.keyboardInput.jumpPressed = true;
-
-          if (gameInstance && gameInstance.scene.isActive('MenuScene')) {
-            gameInstance.scene.start('RunnerScene');
-            return;
-          }
-
-          if (gameInstance && gameInstance.scene.isActive('RunnerScene')) {
-            const runner = gameInstance.scene.getScene('RunnerScene');
-            if (runner && runner.isGameOver) {
-              runner.scene.restart();
-              return;
-            }
-          }
-        }
-
-        if (isEnter && !e.repeat && gameInstance) {
-          if (gameInstance.scene.isActive('MenuScene')) {
-            gameInstance.scene.start('RunnerScene');
-            return;
-          }
-          const runner = gameInstance.scene.getScene('RunnerScene');
-          if (runner && runner.isGameOver) {
-            runner.scene.restart();
-            return;
-          }
-        }
-
-        if (isPause && !e.repeat && gameInstance) {
-          const runner = gameInstance.scene.getScene('RunnerScene');
-          if (runner && runner.scene.isActive()) {
-            runner.togglePause();
-          }
-        }
-
-        if (isHitbox && !e.repeat && gameInstance) {
-          const runner = gameInstance.scene.getScene('RunnerScene');
-          if (runner && runner.scene.isActive()) {
-            runner.toggleDebugHitboxes();
-          }
-        }
-
-        if (isMute && !e.repeat) {
-          toggleSoundState();
-        }
-      },
-      { passive: false }
-    );
-
-    window.addEventListener('keyup', (e) => {
-      const code = e.code;
-      const key = (e.key || '').toLowerCase();
-
-      if (code === 'ArrowLeft' || code === 'KeyA' || key === 'a' || key === 'arrowleft') {
-        AppState.keyboardInput.left = false;
-      }
-      if (code === 'ArrowRight' || code === 'KeyD' || key === 'd' || key === 'arrowright') {
-        AppState.keyboardInput.right = false;
-      }
-      if (code === 'ArrowDown' || code === 'KeyS' || key === 's' || key === 'arrowdown') {
-        AppState.keyboardInput.down = false;
-      }
-      if (
-        code === 'ArrowUp' ||
-        code === 'KeyW' ||
-        code === 'Space' ||
-        key === 'w' ||
-        key === 'arrowup' ||
-        key === ' '
-      ) {
-        AppState.keyboardInput.up = false;
-      }
-    });
-
-    window.addEventListener('blur', () => {
-      AppState.keyboardInput.left = false;
-      AppState.keyboardInput.right = false;
-      AppState.keyboardInput.up = false;
-      AppState.keyboardInput.down = false;
-      AppState.keyboardInput.jumpPressed = false;
     });
 
     let lastTouchEnd = 0;
@@ -425,6 +395,93 @@
       },
       { passive: false }
     );
+
+    const gameControlCodes = new Set([
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+      'Space',
+      'KeyW',
+      'KeyA',
+      'KeyS',
+      'KeyD'
+    ]);
+
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'v', 'a', 's', 'u'].includes(e.key.toLowerCase())) {
+          e.preventDefault();
+          return;
+        }
+
+        if (gameControlCodes.has(e.code)) {
+          e.preventDefault();
+        }
+
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          AppState.keyboardInput.left = true;
+        }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          AppState.keyboardInput.right = true;
+        }
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          AppState.keyboardInput.down = true;
+        }
+        if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+          if (!AppState.keyboardInput.up) {
+            AppState.keyboardInput.jumpPressed = true;
+          }
+          AppState.keyboardInput.up = true;
+        }
+
+        if (e.code === 'KeyP' || e.code === 'Escape') {
+          if (gameInstance) {
+            const runner = gameInstance.scene.getScene('RunnerScene');
+            if (runner && runner.scene.isActive()) {
+              runner.togglePause();
+            }
+          }
+        }
+
+        if (e.code === 'KeyM') {
+          toggleSoundState();
+        }
+
+        if (e.code === 'KeyH') {
+          if (gameInstance) {
+            const runner = gameInstance.scene.getScene('RunnerScene');
+            if (runner && runner.scene.isActive()) {
+              runner.toggleDebugHitboxes();
+            }
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        AppState.keyboardInput.left = false;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        AppState.keyboardInput.right = false;
+      }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        AppState.keyboardInput.down = false;
+      }
+      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+        AppState.keyboardInput.up = false;
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      AppState.keyboardInput.left = false;
+      AppState.keyboardInput.right = false;
+      AppState.keyboardInput.up = false;
+      AppState.keyboardInput.down = false;
+    });
   }
 
   function setupThemeSelector() {
@@ -436,7 +493,6 @@
         const chosen = e.target.value;
         document.documentElement.setAttribute('data-theme', chosen);
         safeStorageSet(STORAGE_KEYS.THEME, chosen);
-        showToast(`Tema aplicado: ${e.target.options[e.target.selectedIndex].text}`);
         focusGameStage();
       });
     }
@@ -454,10 +510,9 @@
   function setupShareButton() {
     if (!DOM.shareBtn) return;
     DOM.shareBtn.addEventListener('click', async () => {
-      focusGameStage();
       const shareData = {
-        title: 'Neon Runner — Endless Runner por Trigataro',
-        text: `¡Llevo ${Math.floor(AppState.highScore)} puntos y ${AppState.coins} monedas en Neon Runner! ¿Puedes superar mi récord?`,
+        title: 'Neon Runner — Trigataro',
+        text: `¡Superé el nivel ${AppState.level} con ${Math.floor(AppState.score)} pts en Neon Runner!`,
         url: window.location.href
       };
 
@@ -465,36 +520,31 @@
         try {
           await navigator.share(shareData);
           return;
-        } catch (_) {
-          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
         }
       }
 
       const fallbackText = `${shareData.text} ${shareData.url}`;
       try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(fallbackText);
-          showToast('¡Enlace y récord copiados al portapapeles!');
-        } else {
-          showToast(`Comparte tu récord: ${Math.floor(AppState.highScore)} pts`);
-        }
+        await navigator.clipboard.writeText(fallbackText);
+        showToast('Enlace y puntuación copiados al portapapeles.');
       } catch (_) {
-        showToast(`Tu récord actual es de ${Math.floor(AppState.highScore)} puntos.`);
+        showToast(`Comparte este enlace: ${window.location.href}`);
       }
     });
   }
 
   // ==========================================================================
-  // 4. DETECCIÓN DE MANDO FÍSICO (GAMEPAD) Y CONTROLES VIRTUALES MÓVILES
+  // 4. DETECCIÓN DE JOYSTICK FÍSICO Y CONTROLES VIRTUALES TÁCTILES
   // ==========================================================================
-
   function updateGamepadStatus(connected, name = '') {
     AppState.gamepadConnected = connected;
     AppState.gamepadName = name;
     if (!DOM.gamepadBadge) return;
 
     if (connected) {
-      const shortName = name.length > 22 ? `${name.slice(0, 22)}...` : name || 'Mando USB/BT';
+      const shortName = name.length > 20 ? `${name.slice(0, 20)}...` : name || 'Mando USB/BT';
       DOM.gamepadBadge.textContent = `🎮 ${shortName}`;
       DOM.gamepadBadge.classList.add('connected');
     } else {
@@ -528,15 +578,15 @@
   function setupMobileVirtualControls() {
     if (DOM.joystickBase && DOM.joystickStick) {
       let activeTouchId = null;
-      const maxRadius = 28;
+      const maxRadius = 34;
 
       const resetJoystick = () => {
         activeTouchId = null;
         DOM.joystickStick.style.transform = 'translate(0px, 0px)';
         AppState.virtualInput.left = false;
         AppState.virtualInput.right = false;
-        AppState.virtualInput.up = false;
         AppState.virtualInput.down = false;
+        AppState.virtualInput.up = false;
       };
 
       const handleJoystickMove = (clientX, clientY) => {
@@ -555,14 +605,16 @@
 
         DOM.joystickStick.style.transform = `translate(${dx}px, ${dy}px)`;
 
-        AppState.virtualInput.left = dx < -10;
-        AppState.virtualInput.right = dx > 10;
-        AppState.virtualInput.down = dy > 12;
+        AppState.virtualInput.left = dx < -11;
+        AppState.virtualInput.right = dx > 11;
+        AppState.virtualInput.down = dy > 14;
 
-        if (dy < -14 && !AppState.virtualInput.up) {
+        if (dy < -18) {
+          if (!AppState.virtualInput.up) {
+            AppState.virtualInput.jumpPressed = true;
+          }
           AppState.virtualInput.up = true;
-          AppState.virtualInput.jumpPressed = true;
-        } else if (dy >= -14) {
+        } else {
           AppState.virtualInput.up = false;
         }
       };
@@ -572,9 +624,11 @@
         (e) => {
           e.preventDefault();
           SoundFX.unlock();
-          const touch = e.changedTouches[0];
-          activeTouchId = touch.identifier;
-          handleJoystickMove(touch.clientX, touch.clientY);
+          if (activeTouchId === null && e.changedTouches.length > 0) {
+            const touch = e.changedTouches[0];
+            activeTouchId = touch.identifier;
+            handleJoystickMove(touch.clientX, touch.clientY);
+          }
         },
         { passive: false }
       );
@@ -593,16 +647,17 @@
         { passive: false }
       );
 
-      DOM.joystickBase.addEventListener('touchend', (e) => {
+      const onTouchEnd = (e) => {
         for (const touch of e.changedTouches) {
           if (touch.identifier === activeTouchId) {
             resetJoystick();
             break;
           }
         }
-      });
+      };
 
-      DOM.joystickBase.addEventListener('touchcancel', resetJoystick);
+      DOM.joystickBase.addEventListener('touchend', onTouchEnd);
+      DOM.joystickBase.addEventListener('touchcancel', onTouchEnd);
     }
 
     if (DOM.vBtnJump) {
@@ -625,7 +680,6 @@
         e.preventDefault();
         AppState.virtualInput.down = false;
       };
-
       DOM.vBtnSlide.addEventListener('touchstart', startSlide, { passive: false });
       DOM.vBtnSlide.addEventListener('touchend', endSlide, { passive: false });
       DOM.vBtnSlide.addEventListener('touchcancel', endSlide);
@@ -636,9 +690,8 @@
   }
 
   // ==========================================================================
-  // 5. ESCENAS DE PHASER 3 (FONDO PARALLAX, OBSTÁCULOS VARIADOS, MONEDAS Y PREMIOS)
+  // 5. ESCENAS DE PHASER 3 (MENÚ Y JUEGO MULTINIVEL CON RAMPAS)
   // ==========================================================================
-
   class MenuScene extends Phaser.Scene {
     constructor() {
       super({ key: 'MenuScene' });
@@ -647,77 +700,69 @@
     create() {
       const { width, height } = this.scale;
       updateHudDisplays('MENÚ');
-      focusGameStage();
 
-      const bg = this.add.graphics();
-      bg.fillGradientStyle(0x050816, 0x090d26, 0x160d33, 0x0b1d3a, 1);
-      bg.fillRect(0, 0, width, height);
+      const g = this.add.graphics();
+      g.fillGradientStyle(0x060b19, 0x0b1736, 0x131d47, 0x081126, 1);
+      g.fillRect(0, 0, width, height);
 
-      // Luna synthwave decorativa
-      bg.fillStyle(0xff2a85, 0.22);
-      bg.fillCircle(width / 2, 235, 130);
-      bg.fillStyle(0xfbbf24, 0.25);
-      bg.fillCircle(width / 2, 235, 95);
-
-      // Silueta de ciudad en menú
-      bg.fillStyle(0x0b132b, 0.9);
-      const buildings = [
-        [20, 270, 75, 195],
-        [105, 220, 65, 245],
-        [185, 290, 90, 175],
-        [680, 240, 80, 225],
-        [775, 200, 70, 265],
-        [860, 265, 85, 200]
-      ];
-      buildings.forEach(([bx, by, bw, bh]) => {
-        bg.fillRect(bx, by, bw, bh);
-      });
-
-      bg.lineStyle(3, 0x00e5ff, 0.7);
-      bg.lineBetween(0, GAME_CONFIG.GROUND_Y, width, GAME_CONFIG.GROUND_Y);
+      // Vista previa decorativa de los 3 niveles (Superior, Calle y Subterráneo)
+      g.lineStyle(2, 0x34d399, 0.35);
+      g.lineBetween(0, LANE_Y.UPPER, width, LANE_Y.UPPER);
+      g.lineStyle(2, 0x00e5ff, 0.45);
+      g.lineBetween(0, LANE_Y.STREET, width, LANE_Y.STREET);
+      g.lineStyle(2, 0xff2a85, 0.35);
+      g.lineBetween(0, LANE_Y.UNDERGROUND, width, LANE_Y.UNDERGROUND);
 
       this.add
-        .text(width / 2, 105, 'NEON RUNNER', {
+        .text(width / 2, 118, 'NEON RUNNER', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: '56px',
+          fontSize: '58px',
           fontStyle: 'bold',
-          color: '#00e5ff'
+          color: '#00e5ff',
+          stroke: '#030712',
+          strokeThickness: 6
         })
         .setOrigin(0.5);
 
       this.add
-        .text(
-          width / 2,
-          168,
-          'Esquiva láseres y sierras, recoge monedas y activa súper premios',
-          {
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            fontSize: '19px',
-            color: '#e2e8f0'
-          }
-        )
+        .text(width / 2, 178, 'NIVEL SUPERIOR · CALLE · SUBTERRÁNEO', {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color: '#fbbf24'
+        })
         .setOrigin(0.5);
+
+      const rulesBox = this.add.graphics();
+      rulesBox.fillStyle(0x0f172a, 0.88);
+      rulesBox.fillRoundedRect(width / 2 - 330, 222, 660, 168, 16);
+      rulesBox.lineStyle(2, 0x00e5ff, 0.55);
+      rulesBox.strokeRoundedRect(width / 2 - 330, 222, 660, 168, 16);
 
       this.add
         .text(
           width / 2,
-          216,
-          `Récord actual: ${Math.floor(AppState.highScore)} puntos`,
+          306,
+          '▲ Toma las RAMPAS ASCENDENTES para subir a pasarelas aéreas.\n' +
+          '▼ Toma las RAMPAS DESCENDENTES para entrar al túnel subterráneo.\n' +
+          '🌍 Cada nivel cambia el escenario, colores y velocidad.\n' +
+          '🛡️ Recoge Monedas, Escudos, Imanes y Cristales X2.',
           {
             fontFamily: 'system-ui, -apple-system, sans-serif',
-            fontSize: '22px',
-            fontStyle: 'bold',
-            color: '#fbbf24'
+            fontSize: '18px',
+            color: '#f1f5f9',
+            align: 'center',
+            lineSpacing: 9
           }
         )
         .setOrigin(0.5);
 
-      const btnBg = this.add
-        .rectangle(width / 2, 320, 290, 64, 0x00e5ff, 1)
+      const startBtn = this.add
+        .rectangle(width / 2, 465, 290, 68, 0x00e5ff)
         .setInteractive({ useHandCursor: true });
 
-      const btnText = this.add
-        .text(width / 2, 320, 'JUGAR AHORA', {
+      const startLabel = this.add
+        .text(width / 2, 465, 'INICIAR CARRERA', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '24px',
           fontStyle: 'bold',
@@ -725,22 +770,25 @@
         })
         .setOrigin(0.5);
 
-      btnBg.on('pointerover', () => btnBg.setFillStyle(0x38bdf8));
-      btnBg.on('pointerout', () => btnBg.setFillStyle(0x00e5ff));
-      btnBg.on('pointerdown', () => {
+      this.tweens.add({
+        targets: [startBtn, startLabel],
+        scaleX: 1.04,
+        scaleY: 1.04,
+        duration: 750,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+
+      const launchGame = () => {
         SoundFX.unlock();
         focusGameStage();
         this.scene.start('RunnerScene');
-      });
+      };
 
-      this.tweens.add({
-        targets: [btnBg, btnText],
-        scaleX: 1.04,
-        scaleY: 1.04,
-        duration: 700,
-        yoyo: true,
-        repeat: -1
-      });
+      startBtn.on('pointerdown', launchGame);
+      this.input.keyboard.once('keydown-SPACE', launchGame);
+      this.input.keyboard.once('keydown-ENTER', launchGame);
     }
   }
 
@@ -752,24 +800,28 @@
     init() {
       AppState.score = 0;
       AppState.coins = 0;
+      AppState.level = 1;
+      AppState.currentZone = 'CALLE';
       AppState.keyboardInput.jumpPressed = false;
       AppState.virtualInput.jumpPressed = false;
 
       this.worldSpeed = GAME_CONFIG.BASE_SPEED;
       this.isPaused = false;
       this.isGameOver = false;
-      this.spawnTimer = 0.85;
+      this.spawnTimer = 0.8;
+      this.rampTimer = 2.6;
       this.collectibleTimer = 0.55;
       this.gridOffset = 0;
       this.animTime = 0;
       this.gamepadJumpLock = false;
       this.debugHitboxes = false;
 
-      // Poderes / Premios activos
+      // Poderes y efectos
       this.hasShield = false;
       this.doubleScoreTimer = 0;
       this.magnetTimer = 0;
       this.invulnFlashTimer = 0;
+      this.levelFlashAlpha = 0;
       this.wasSlidingLastFrame = false;
     }
 
@@ -780,52 +832,62 @@
       SoundFX.startMusic();
 
       this.bgGraphics = this.add.graphics();
+      this.worldGraphics = this.add.graphics();
       this.entityGraphics = this.add.graphics();
       this.debugGraphics = this.add.graphics();
 
-      // Inicializar estrellas, nubes neon y edificios parallax
-      this.stars = Array.from({ length: 42 }, () => ({
+      // Estrellas de fondo
+      this.stars = Array.from({ length: 48 }, () => ({
         x: Math.random() * width,
-        y: 25 + Math.random() * 230,
-        size: 1.2 + Math.random() * 2.2,
-        speedFactor: 0.06 + Math.random() * 0.12,
+        y: 20 + Math.random() * 210,
+        size: 1.3 + Math.random() * 2.2,
+        speedFactor: 0.05 + Math.random() * 0.12,
         phase: Math.random() * Math.PI * 2
       }));
 
-      this.farBuildings = this.generateSkyline(16, 130, 240, 0x0d1833, 0x1e293b);
-      this.nearBuildings = this.generateSkyline(12, 85, 175, 0x132244, 0x00e5ff);
+      this.farBuildings = this.generateSkyline(18, 110, 210);
+      this.nearBuildings = this.generateSkyline(14, 70, 150);
 
+      // Jugador con soporte de 3 niveles de altura (UPPER, STREET, UNDERGROUND)
       this.player = {
-        x: 150,
-        y: GAME_CONFIG.GROUND_Y - 64,
-        baseX: 150,
-        minX: 80,
-        maxX: 350,
+        x: 170,
+        y: LANE_Y.STREET - 64,
+        baseX: 170,
+        minX: 90,
+        maxX: 390,
         vy: 0,
+        lane: 'STREET',
         jumpsUsed: 0,
         maxJumps: 2,
         state: 'RUNNING',
-        hitbox: new Phaser.Geom.Rectangle(158, GAME_CONFIG.GROUND_Y - 60, 30, 58)
+        hitbox: new Phaser.Geom.Rectangle(178, LANE_Y.STREET - 60, 30, 58)
       };
 
+      // Estructuras activas del mundo
+      this.upperPlatforms = [];
+      this.ramps = [];
       this.obstacles = [];
       this.collectibles = [];
       this.particles = [];
       this.floatingTexts = [];
+
+      // Crear pasarela superior inicial opcional más adelante
+      this.spawnUpperDeck(GAME_CONFIG.WIDTH + 120, 460, true);
 
       this.input.on('pointerdown', () => {
         SoundFX.unlock();
         focusGameStage();
       });
 
-      this.overlayContainer = this.add.container(width / 2, height / 2).setVisible(false);
-      const overlayBg = this.add.rectangle(0, 0, 500, 260, 0x090f1d, 0.93);
+      // Overlay de Pausa / Fin de Partida
+      this.overlayContainer = this.add.container(width / 2, height / 2).setVisible(false).setDepth(50);
+      const overlayBg = this.add.rectangle(0, 0, 540, 280, 0x090f1d, 0.94);
       overlayBg.setStrokeStyle(2, 0x00e5ff);
 
       this.overlayTitle = this.add
-        .text(0, -72, 'JUEGO EN PAUSA', {
+        .text(0, -78, 'JUEGO EN PAUSA', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: '32px',
+          fontSize: '34px',
           fontStyle: 'bold',
           color: '#00e5ff'
         })
@@ -841,10 +903,10 @@
         .setOrigin(0.5);
 
       const resumeBtnBg = this.add
-        .rectangle(-95, 65, 170, 48, 0x00e5ff)
+        .rectangle(-105, 72, 185, 52, 0x00e5ff)
         .setInteractive({ useHandCursor: true });
       this.resumeBtnText = this.add
-        .text(-95, 65, 'REANUDAR', {
+        .text(-105, 72, 'REANUDAR', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '18px',
           fontStyle: 'bold',
@@ -853,10 +915,10 @@
         .setOrigin(0.5);
 
       const restartCanvasBtnBg = this.add
-        .rectangle(95, 65, 170, 48, 0xff2a85)
+        .rectangle(105, 72, 185, 52, 0xff2a85)
         .setInteractive({ useHandCursor: true });
       const restartCanvasBtnText = this.add
-        .text(95, 65, 'REINICIAR', {
+        .text(105, 72, 'REINICIAR', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '18px',
           fontStyle: 'bold',
@@ -892,20 +954,23 @@
       updateHudDisplays('CORRIENDO');
     }
 
-    generateSkyline(count, minH, maxH, bodyColor, windowColor) {
+    getCurrentLevelTheme() {
+      const idx = (AppState.level - 1) % LEVEL_THEMES.length;
+      return LEVEL_THEMES[idx];
+    }
+
+    generateSkyline(count, minH, maxH) {
       const list = [];
       let cursorX = 0;
       for (let i = 0; i < count; i++) {
-        const w = 65 + Math.floor(Math.random() * 65);
+        const w = 65 + Math.floor(Math.random() * 68);
         const h = minH + Math.floor(Math.random() * (maxH - minH));
         list.push({
           x: cursorX,
           w,
           h,
-          bodyColor,
-          windowColor,
           hasAntenna: Math.random() > 0.55,
-          windowRows: Math.max(2, Math.floor(h / 28)),
+          windowRows: Math.max(2, Math.floor(h / 26)),
           windowCols: Math.max(2, Math.floor(w / 22))
         });
         cursorX += w + 10 + Math.floor(Math.random() * 18);
@@ -991,6 +1056,20 @@
 
     attemptJump() {
       if (this.isPaused || this.isGameOver) return;
+
+      // Si está en el subterráneo, saltar primero lo devuelve a la calle
+      if (this.player.lane === 'UNDERGROUND' && this.player.jumpsUsed === 0) {
+        this.player.lane = 'STREET';
+        AppState.currentZone = 'CALLE';
+        this.player.vy = GAME_CONFIG.JUMP_FORCE_PRIMARY * 0.82;
+        this.player.jumpsUsed = 1;
+        this.player.state = 'JUMPING';
+        SoundFX.ramp('UP');
+        this.spawnFloatingPopup(this.player.x + 24, this.player.y - 10, '▲ SALIDA A CALLE', '#38bdf8');
+        this.syncPlayerHitbox();
+        return;
+      }
+
       if (this.player.jumpsUsed < this.player.maxJumps) {
         const isDouble = this.player.jumpsUsed === 1;
         this.player.vy = isDouble
@@ -1056,10 +1135,17 @@
       return { moveLeft, moveRight, wantSlide };
     }
 
+    getCurrentFloorY() {
+      if (this.player.lane === 'UPPER') return LANE_Y.UPPER;
+      if (this.player.lane === 'UNDERGROUND') return LANE_Y.UNDERGROUND;
+      return LANE_Y.STREET;
+    }
+
     syncPlayerHitbox() {
       const p = this.player;
+      const floorY = this.getCurrentFloorY();
       if (p.state === 'SLIDING') {
-        p.hitbox.setTo(p.x + 4, GAME_CONFIG.GROUND_Y - 30, 46, 28);
+        p.hitbox.setTo(p.x + 4, floorY - 30, 46, 28);
       } else if (p.state === 'JUMPING') {
         p.hitbox.setTo(p.x + 8, p.y + 8, 30, 46);
       } else {
@@ -1068,32 +1154,119 @@
     }
 
     /**
-     * Genera obstáculos con múltiples formas, tamaños y colores vibrantes:
-     * 1. BARRIER (Barrera ámbar vertical)
-     * 2. HIGH_DRONE (Dron magenta con hélices para pasar agachado)
-     * 3. SPIKE_TRIO (Triángulos de pinchos carmesí en el suelo)
-     * 4. SAW_BLADE (Sierra circular giratoria naranja neón)
-     * 5. LASER_GATE (Portal láser púrpura/cian elevado)
-     * 6. DOUBLE_BLOCK (Bloque pesado azul eléctrico)
+     * Genera pasarela superior + rampa ascendente de entrada
+     */
+    spawnUpperDeck(startX, deckWidth, withRamp = true) {
+      const rampW = 135;
+      if (withRamp) {
+        this.ramps.push({
+          kind: 'RAMP_UP',
+          x: startX,
+          w: rampW,
+          fromY: LANE_Y.STREET,
+          toY: LANE_Y.UPPER,
+          used: false
+        });
+      }
+
+      const platformX = withRamp ? startX + rampW : startX;
+      this.upperPlatforms.push({
+        x: platformX,
+        y: LANE_Y.UPPER,
+        w: deckWidth,
+        h: 16
+      });
+
+      // Colocar monedas en la pasarela superior como recompensa
+      const coinCount = Math.max(3, Math.floor(deckWidth / 90));
+      for (let i = 0; i < coinCount; i++) {
+        const cx = platformX + 45 + i * 75;
+        const cy = LANE_Y.UPPER - 34;
+        this.collectibles.push({
+          kind: 'COIN',
+          x: cx,
+          y: cy,
+          radius: 12,
+          hitbox: new Phaser.Geom.Rectangle(cx - 12, cy - 12, 24, 24)
+        });
+      }
+    }
+
+    /**
+     * Genera rampas para subir a nivel superior o descender a subterráneo
+     */
+    spawnRampEvent() {
+      const spawnX = GAME_CONFIG.WIDTH + 80;
+      const createUpRamp = Math.random() > 0.45;
+
+      if (createUpRamp) {
+        const deckW = 360 + Math.floor(Math.random() * 240);
+        this.spawnUpperDeck(spawnX, deckW, true);
+      } else {
+        // Rampa descendente hacia el subterráneo y rampa de salida más adelante
+        const rampW = 135;
+        const tunnelLen = 420 + Math.floor(Math.random() * 220);
+
+        this.ramps.push({
+          kind: 'RAMP_DOWN',
+          x: spawnX,
+          w: rampW,
+          fromY: LANE_Y.STREET,
+          toY: LANE_Y.UNDERGROUND,
+          used: false
+        });
+
+        // Monedas dentro del subterráneo
+        for (let i = 0; i < 4; i++) {
+          const cx = spawnX + rampW + 55 + i * 80;
+          const cy = LANE_Y.UNDERGROUND - 34;
+          this.collectibles.push({
+            kind: 'COIN',
+            x: cx,
+            y: cy,
+            radius: 12,
+            hitbox: new Phaser.Geom.Rectangle(cx - 12, cy - 12, 24, 24)
+          });
+        }
+
+        // Rampa de ascenso desde el subterráneo de vuelta a la calle
+        this.ramps.push({
+          kind: 'RAMP_SUB_EXIT',
+          x: spawnX + rampW + tunnelLen,
+          w: rampW,
+          fromY: LANE_Y.UNDERGROUND,
+          toY: LANE_Y.STREET,
+          used: false
+        });
+      }
+    }
+
+    /**
+     * Genera obstáculos adaptados al plano de altura (UPPER, STREET o UNDERGROUND)
      */
     spawnObstacle() {
-      const spawnX = GAME_CONFIG.WIDTH + 60;
-      const types = [
-        'BARRIER',
-        'HIGH_DRONE',
-        'SPIKE_TRIO',
-        'SAW_BLADE',
-        'LASER_GATE',
-        'DOUBLE_BLOCK'
-      ];
+      const spawnX = GAME_CONFIG.WIDTH + 70;
+      const lanes = ['STREET'];
+      if (this.upperPlatforms.some((pl) => pl.x + pl.w > spawnX - 60)) {
+        lanes.push('UPPER');
+      }
+      if (Math.random() > 0.45) {
+        lanes.push('UNDERGROUND');
+      }
+
+      const targetLane = lanes[Math.floor(Math.random() * lanes.length)];
+      const baseFloorY = LANE_Y[targetLane];
+
+      const types = ['BARRIER', 'HIGH_DRONE', 'SPIKE_TRIO', 'SAW_BLADE', 'DOUBLE_BLOCK'];
       const kind = types[Math.floor(Math.random() * types.length)];
 
       if (kind === 'BARRIER') {
         const w = 34;
-        const h = 56;
-        const y = GAME_CONFIG.GROUND_Y - h;
+        const h = 54;
+        const y = baseFloorY - h;
         this.obstacles.push({
           kind,
+          lane: targetLane,
           x: spawnX,
           y,
           w,
@@ -1105,10 +1278,11 @@
         });
       } else if (kind === 'HIGH_DRONE') {
         const w = 62;
-        const h = 34;
-        const y = GAME_CONFIG.GROUND_Y - 78;
+        const h = 32;
+        const y = baseFloorY - 76;
         this.obstacles.push({
           kind,
+          lane: targetLane,
           x: spawnX,
           y,
           w,
@@ -1119,11 +1293,12 @@
           hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 5, w - 12, h - 10)
         });
       } else if (kind === 'SPIKE_TRIO') {
-        const w = 72;
-        const h = 38;
-        const y = GAME_CONFIG.GROUND_Y - h;
+        const w = 70;
+        const h = 36;
+        const y = baseFloorY - h;
         this.obstacles.push({
           kind,
+          lane: targetLane,
           x: spawnX,
           y,
           w,
@@ -1134,10 +1309,11 @@
           hitbox: new Phaser.Geom.Rectangle(spawnX + 8, y + 10, w - 16, h - 10)
         });
       } else if (kind === 'SAW_BLADE') {
-        const size = 52;
-        const y = GAME_CONFIG.GROUND_Y - size;
+        const size = 48;
+        const y = baseFloorY - size;
         this.obstacles.push({
           kind,
+          lane: targetLane,
           x: spawnX,
           y,
           w: size,
@@ -1147,27 +1323,13 @@
           hasCollided: false,
           hitbox: new Phaser.Geom.Rectangle(spawnX + 9, y + 9, size - 18, size - 18)
         });
-      } else if (kind === 'LASER_GATE') {
-        const w = 32;
-        const h = 92;
-        const y = GAME_CONFIG.GROUND_Y - 134;
-        this.obstacles.push({
-          kind,
-          x: spawnX,
-          y,
-          w,
-          h,
-          color: 0xa855f7,
-          accent: 0xe879f9,
-          hasCollided: false,
-          hitbox: new Phaser.Geom.Rectangle(spawnX + 6, y + 4, w - 12, h - 8)
-        });
       } else {
-        const w = 66;
-        const h = 44;
-        const y = GAME_CONFIG.GROUND_Y - h;
+        const w = 62;
+        const h = 42;
+        const y = baseFloorY - h;
         this.obstacles.push({
           kind: 'DOUBLE_BLOCK',
+          lane: targetLane,
           x: spawnX,
           y,
           w,
@@ -1180,32 +1342,26 @@
       }
     }
 
-    /**
-     * Genera filas de monedas doradas o premios especiales (Escudo, X2 Puntos, Imán).
-     */
     spawnCollectibles() {
       const spawnX = GAME_CONFIG.WIDTH + 50;
       const roll = Math.random();
 
-      if (roll < 0.74) {
-        // Fila o arco de 3 a 5 monedas
+      if (roll < 0.75) {
         const count = 3 + Math.floor(Math.random() * 3);
-        const arcHeight = Math.random() > 0.45 ? 115 : 42;
+        const arcHeight = Math.random() > 0.45 ? 110 : 40;
         for (let i = 0; i < count; i++) {
           const cx = spawnX + i * 38;
-          const arcOffset = arcHeight > 60 ? Math.sin((i / (count - 1)) * Math.PI) * 55 : 0;
-          const cy = GAME_CONFIG.GROUND_Y - arcHeight - arcOffset;
+          const arcOffset = arcHeight > 60 ? Math.sin((i / (count - 1)) * Math.PI) * 50 : 0;
+          const cy = LANE_Y.STREET - arcHeight - arcOffset;
           this.collectibles.push({
             kind: 'COIN',
             x: cx,
             y: cy,
             radius: 12,
-            color: 0xfacc15,
             hitbox: new Phaser.Geom.Rectangle(cx - 12, cy - 12, 24, 24)
           });
         }
       } else {
-        // Premio especial (Power-up)
         const prizeTypes = ['SHIELD', 'DOUBLE_SCORE', 'MAGNET'];
         const prize = prizeTypes[Math.floor(Math.random() * prizeTypes.length)];
         const colors = {
@@ -1213,7 +1369,7 @@
           DOUBLE_SCORE: 0xe879f9,
           MAGNET: 0x00e5ff
         };
-        const cy = GAME_CONFIG.GROUND_Y - (Math.random() > 0.5 ? 125 : 52);
+        const cy = LANE_Y.STREET - (Math.random() > 0.5 ? 120 : 48);
         this.collectibles.push({
           kind: prize,
           x: spawnX,
@@ -1228,7 +1384,7 @@
     checkCollisions() {
       const playerBox = this.player.hitbox;
 
-      // 1. Colisión con monedas y premios
+      // 1. Monedas y premios
       for (let i = this.collectibles.length - 1; i >= 0; i--) {
         const item = this.collectibles[i];
         if (Phaser.Geom.Intersects.RectangleToRectangle(playerBox, item.hitbox)) {
@@ -1244,21 +1400,21 @@
           } else if (item.kind === 'SHIELD') {
             this.hasShield = true;
             AppState.score += 100 * mult;
-            SoundFX.powerup('SHIELD');
+            SoundFX.powerup();
             this.spawnBurstParticles(item.x, item.y, 0x22c55e, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡ESCUDO ACTIVO!', '#4ade80');
             showToast('¡Premio: Escudo de energía activado!');
           } else if (item.kind === 'DOUBLE_SCORE') {
             this.doubleScoreTimer = 10;
             AppState.score += 100 * mult;
-            SoundFX.powerup('DOUBLE_SCORE');
+            SoundFX.powerup();
             this.spawnBurstParticles(item.x, item.y, 0xe879f9, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡PUNTOS X2 (10s)!', '#f0abfc');
             showToast('¡Premio: Puntuación Doble durante 10 segundos!');
           } else if (item.kind === 'MAGNET') {
             this.magnetTimer = 10;
             AppState.score += 100 * mult;
-            SoundFX.powerup('MAGNET');
+            SoundFX.powerup();
             this.spawnBurstParticles(item.x, item.y, 0x00e5ff, 18);
             this.spawnFloatingPopup(item.x, item.y - 16, '¡IMÁN DE MONEDAS!', '#38bdf8');
             showToast('¡Premio: Imán de monedas activado por 10s!');
@@ -1268,7 +1424,7 @@
         }
       }
 
-      // 2. Colisión con obstáculos
+      // 2. Obstáculos (solo colisionan si están en el mismo plano de altura)
       if (this.invulnFlashTimer > 0) return;
 
       for (const obs of this.obstacles) {
@@ -1311,8 +1467,8 @@
       this.overlayTitle.setText('¡COLISIÓN DETECTADA!');
       this.overlaySubtitle.setText(
         isNewRecord
-          ? `¡Nuevo récord: ${finalScore} pts · Monedas: ${AppState.coins}!`
-          : `Puntos: ${finalScore} · Monedas: ${AppState.coins} · Récord: ${Math.floor(AppState.highScore)}`
+          ? `¡Nuevo récord: ${finalScore} pts · Nivel ${AppState.level}!`
+          : `Puntos: ${finalScore} · Nivel ${AppState.level} · Récord: ${Math.floor(AppState.highScore)}`
       );
       this.resumeBtnText.setText('JUGAR DE NUEVO');
       this.overlayContainer.setVisible(true);
@@ -1327,13 +1483,30 @@
       if (this.doubleScoreTimer > 0) this.doubleScoreTimer = Math.max(0, this.doubleScoreTimer - dt);
       if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
       if (this.invulnFlashTimer > 0) this.invulnFlashTimer = Math.max(0, this.invulnFlashTimer - dt);
+      if (this.levelFlashAlpha > 0) this.levelFlashAlpha = Math.max(0, this.levelFlashAlpha - dt * 1.4);
 
       const { moveLeft, moveRight, wantSlide } = this.readCombinedInputs();
 
-      this.worldSpeed = Math.min(GAME_CONFIG.MAX_SPEED, this.worldSpeed + dt * 11.5);
+      this.worldSpeed = Math.min(GAME_CONFIG.MAX_SPEED, this.worldSpeed + dt * 10.5);
       const scoreMult = this.doubleScoreTimer > 0 ? 2 : 1;
-      AppState.score += dt * (this.worldSpeed * 0.04) * scoreMult;
+      AppState.score += dt * (this.worldSpeed * 0.042) * scoreMult;
       this.gridOffset = (this.gridOffset + this.worldSpeed * dt) % 48;
+
+      // Comprobar cambio de nivel y transformación de fondo
+      const computedLevel = Math.floor(AppState.score / GAME_CONFIG.POINTS_PER_LEVEL) + 1;
+      if (computedLevel > AppState.level) {
+        AppState.level = computedLevel;
+        const theme = this.getCurrentLevelTheme();
+        this.levelFlashAlpha = 0.55;
+        SoundFX.levelUp();
+        this.spawnFloatingPopup(
+          GAME_CONFIG.WIDTH / 2,
+          150,
+          `¡NIVEL ${AppState.level}: ${theme.name.toUpperCase()}!`,
+          '#34d399'
+        );
+        showToast(`Nivel ${AppState.level} — Escenario: ${theme.name}`);
+      }
 
       // Actualizar edificios parallax
       this.updateSkyline(this.farBuildings, this.worldSpeed * 0.16 * dt, 18);
@@ -1341,23 +1514,92 @@
 
       const p = this.player;
       if (moveLeft) {
-        p.x = Math.max(p.minX, p.x - 270 * dt);
+        p.x = Math.max(p.minX, p.x - 280 * dt);
       } else if (moveRight) {
-        p.x = Math.min(p.maxX, p.x + 270 * dt);
+        p.x = Math.min(p.maxX, p.x + 280 * dt);
       } else {
         p.x += (p.baseX - p.x) * Math.min(1, dt * 4);
       }
 
-      if (wantSlide && p.y < GAME_CONFIG.GROUND_Y - 64) {
-        p.vy += GAME_CONFIG.GRAVITY * 1.45 * dt;
+      // Mover pasarelas superiores
+      for (let i = this.upperPlatforms.length - 1; i >= 0; i--) {
+        const pl = this.upperPlatforms[i];
+        pl.x -= this.worldSpeed * dt;
+        if (pl.x + pl.w < -80) {
+          this.upperPlatforms.splice(i, 1);
+        }
+      }
+
+      // Mover y evaluar interacción con rampas ascendentes y descendentes
+      const playerFootX = p.x + 24;
+      for (let i = this.ramps.length - 1; i >= 0; i--) {
+        const r = this.ramps[i];
+        r.x -= this.worldSpeed * dt;
+
+        if (!r.used && playerFootX >= r.x && playerFootX <= r.x + r.w) {
+          if (r.kind === 'RAMP_UP' && p.lane === 'STREET' && !wantSlide) {
+            r.used = true;
+            p.lane = 'UPPER';
+            p.y = LANE_Y.UPPER - 64;
+            p.vy = 0;
+            p.jumpsUsed = 0;
+            AppState.currentZone = 'SUPERIOR';
+            SoundFX.ramp('UP');
+            this.spawnBurstParticles(p.x + 24, p.y + 58, 0x34d399, 16);
+            this.spawnFloatingPopup(p.x + 30, p.y - 16, '▲ NIVEL SUPERIOR', '#34d399');
+          } else if (r.kind === 'RAMP_DOWN' && p.lane === 'STREET') {
+            r.used = true;
+            p.lane = 'UNDERGROUND';
+            p.y = LANE_Y.UNDERGROUND - 64;
+            p.vy = 0;
+            p.jumpsUsed = 0;
+            AppState.currentZone = 'SUBTERRÁNEO';
+            SoundFX.ramp('DOWN');
+            this.spawnBurstParticles(p.x + 24, p.y + 58, 0xff2a85, 16);
+            this.spawnFloatingPopup(p.x + 30, p.y - 16, '▼ SUBTERRÁNEO', '#fb7185');
+          } else if (r.kind === 'RAMP_SUB_EXIT' && p.lane === 'UNDERGROUND') {
+            r.used = true;
+            p.lane = 'STREET';
+            p.y = LANE_Y.STREET - 64;
+            p.vy = 0;
+            p.jumpsUsed = 0;
+            AppState.currentZone = 'CALLE';
+            SoundFX.ramp('UP');
+            this.spawnBurstParticles(p.x + 24, p.y + 58, 0x00e5ff, 16);
+            this.spawnFloatingPopup(p.x + 30, p.y - 16, '▲ REGRESO A CALLE', '#38bdf8');
+          }
+        }
+
+        if (r.x + r.w < -80) {
+          this.ramps.splice(i, 1);
+        }
+      }
+
+      // Verificar si el jugador sigue sobre una pasarela superior o si se terminó
+      if (p.lane === 'UPPER') {
+        const onDeck = this.upperPlatforms.some(
+          (pl) => playerFootX >= pl.x - 16 && playerFootX <= pl.x + pl.w + 16
+        );
+        if (!onDeck) {
+          p.lane = 'STREET';
+          AppState.currentZone = 'CALLE';
+          this.spawnFloatingPopup(p.x + 20, p.y, 'DESCENSO A CALLE', '#94a3b8');
+        }
+      }
+
+      const floorY = this.getCurrentFloorY();
+
+      // Gravedad y caída rápida
+      if (wantSlide && p.y < floorY - 64) {
+        p.vy += GAME_CONFIG.GRAVITY * 1.55 * dt;
       } else {
         p.vy += GAME_CONFIG.GRAVITY * dt;
       }
 
       p.y += p.vy * dt;
 
-      if (p.y >= GAME_CONFIG.GROUND_Y - 64) {
-        p.y = GAME_CONFIG.GROUND_Y - 64;
+      if (p.y >= floorY - 64) {
+        p.y = floorY - 64;
         p.vy = 0;
         p.jumpsUsed = 0;
         p.state = wantSlide ? 'SLIDING' : 'RUNNING';
@@ -1371,19 +1613,24 @@
 
       this.syncPlayerHitbox();
 
-      // Generación de obstáculos
+      // Temporizadores de generación
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this.spawnObstacle();
-        const interval = Math.max(0.68, 1.52 - this.worldSpeed / 940);
+        const interval = Math.max(0.72, 1.55 - this.worldSpeed / 960);
         this.spawnTimer = interval + Math.random() * 0.45;
       }
 
-      // Generación de monedas y premios
+      this.rampTimer -= dt;
+      if (this.rampTimer <= 0) {
+        this.spawnRampEvent();
+        this.rampTimer = 4.6 + Math.random() * 2.2;
+      }
+
       this.collectibleTimer -= dt;
       if (this.collectibleTimer <= 0) {
         this.spawnCollectibles();
-        this.collectibleTimer = 1.15 + Math.random() * 0.85;
+        this.collectibleTimer = 1.2 + Math.random() * 0.85;
       }
 
       // Mover obstáculos
@@ -1392,12 +1639,12 @@
         obs.x -= this.worldSpeed * dt;
         obs.hitbox.x = obs.x + (obs.w - obs.hitbox.width) / 2;
 
-        if (obs.x + obs.w < -50) {
+        if (obs.x + obs.w < -60) {
           this.obstacles.splice(i, 1);
         }
       }
 
-      // Mover monedas y premios (con atracción magnética si el imán está activo)
+      // Mover monedas y premios
       for (let i = this.collectibles.length - 1; i >= 0; i--) {
         const item = this.collectibles[i];
         item.x -= this.worldSpeed * dt;
@@ -1408,16 +1655,16 @@
           const dx = targetX - item.x;
           const dy = targetY - item.y;
           const dist = Math.hypot(dx, dy);
-          if (dist < 320 && dist > 1) {
-            item.x += (dx / dist) * 520 * dt;
-            item.y += (dy / dist) * 520 * dt;
+          if (dist < 340 && dist > 1) {
+            item.x += (dx / dist) * 540 * dt;
+            item.y += (dy / dist) * 540 * dt;
           }
         }
 
         item.hitbox.x = item.x - item.radius;
         item.hitbox.y = item.y - item.radius;
 
-        if (item.x + item.radius < -40) {
+        if (item.x + item.radius < -50) {
           this.collectibles.splice(i, 1);
         }
       }
@@ -1448,7 +1695,6 @@
 
       this.checkCollisions();
 
-      // Estado del HUD con indicadores de premios activos
       const activeBuffs = [];
       if (this.hasShield) activeBuffs.push('🛡️');
       if (this.doubleScoreTimer > 0) activeBuffs.push(`⚡X2(${Math.ceil(this.doubleScoreTimer)}s)`);
@@ -1482,56 +1728,99 @@
     renderWorld() {
       const { width, height } = this.scale;
       const g = this.bgGraphics;
+      const wg = this.worldGraphics;
       const eg = this.entityGraphics;
       const dg = this.debugGraphics;
+      const theme = this.getCurrentLevelTheme();
 
       g.clear();
+      wg.clear();
       eg.clear();
       dg.clear();
 
-      // 1. Cielo degradado synthwave
-      g.fillGradientStyle(0x050816, 0x080c24, 0x180f38, 0x0b1c3d, 1);
-      g.fillRect(0, 0, width, height);
+      // 1. Cielo degradado según el nivel actual
+      g.fillGradientStyle(theme.skyTop, theme.skyMid, theme.skyBottom, theme.skyMid, 1);
+      g.fillRect(0, 0, width, LANE_Y.STREET);
 
-      // 2. Estrellas parpadeantes
+      // 2. Estrellas
       for (const st of this.stars) {
         const alpha = 0.35 + 0.55 * Math.abs(Math.sin(this.animTime * 2.2 + st.phase));
         g.fillStyle(0xe0f2fe, alpha);
         g.fillCircle(st.x, st.y, st.size);
       }
 
-      // 3. Sol retro neón en el horizonte
-      const sunX = width * 0.72;
-      const sunY = 230;
-      g.fillStyle(0xff2a85, 0.25);
-      g.fillCircle(sunX, sunY, 108);
-      g.fillStyle(0xfbbf24, 0.32);
-      g.fillCircle(sunX, sunY, 82);
-      // Franjas horizontales estilo años 80 sobre el sol
-      g.fillStyle(0x0e112b, 0.75);
-      for (let sy = sunY + 10; sy < sunY + 82; sy += 14) {
-        g.fillRect(sunX - 85, sy, 170, 4);
+      // 3. Astro / Sol retro dinámico
+      const sunX = width * 0.74;
+      const sunY = 175;
+      g.fillStyle(theme.sunOuter, 0.24);
+      g.fillCircle(sunX, sunY, 96);
+      g.fillStyle(theme.sunInner, 0.32);
+      g.fillCircle(sunX, sunY, 72);
+      g.fillStyle(theme.skyMid, 0.72);
+      for (let sy = sunY + 8; sy < sunY + 72; sy += 13) {
+        g.fillRect(sunX - 75, sy, 150, 4);
       }
 
-      // 4. Edificios lejanos y cercanos (Parallax)
-      this.drawSkylineLayer(g, this.farBuildings, false);
-      this.drawSkylineLayer(g, this.nearBuildings, true);
+      // 4. Edificios parallax con colores del nivel
+      this.drawSkylineLayer(g, this.farBuildings, theme.farBuilding, theme.accent, false);
+      this.drawSkylineLayer(g, this.nearBuildings, theme.nearBuilding, theme.accent, true);
 
-      // 5. Pista de suelo con perspectiva
-      g.fillStyle(0x0b1326, 1);
-      g.fillRect(0, GAME_CONFIG.GROUND_Y, width, height - GAME_CONFIG.GROUND_Y);
+      // 5. Franja de Calle y Túnel Subterráneo inferior
+      wg.fillStyle(theme.streetFill, 1);
+      wg.fillRect(0, LANE_Y.STREET, width, LANE_Y.UNDERGROUND - LANE_Y.STREET);
 
-      g.lineStyle(3, this.doubleScoreTimer > 0 ? 0xe879f9 : 0x00e5ff, 1);
-      g.lineBetween(0, GAME_CONFIG.GROUND_Y, width, GAME_CONFIG.GROUND_Y);
+      wg.fillStyle(theme.subFill, 1);
+      wg.fillRect(0, LANE_Y.UNDERGROUND - 92, width, height - (LANE_Y.UNDERGROUND - 92));
 
-      g.lineStyle(1, 0x00e5ff, 0.26);
+      // Líneas de horizonte de Calle y Subterráneo
+      wg.lineStyle(3, this.doubleScoreTimer > 0 ? 0xe879f9 : theme.accent, 1);
+      wg.lineBetween(0, LANE_Y.STREET, width, LANE_Y.STREET);
+
+      wg.lineStyle(3, theme.secondary, 0.9);
+      wg.lineBetween(0, LANE_Y.UNDERGROUND, width, LANE_Y.UNDERGROUND);
+
+      // Rejilla en movimiento en ambos suelos
+      wg.lineStyle(1, theme.accent, 0.22);
       for (let x = -this.gridOffset; x < width; x += 48) {
-        g.lineBetween(x, GAME_CONFIG.GROUND_Y, x - 34, height);
+        wg.lineBetween(x, LANE_Y.STREET, x - 22, LANE_Y.STREET + 38);
+        wg.lineBetween(x, LANE_Y.UNDERGROUND, x - 26, height);
       }
-      g.lineBetween(0, GAME_CONFIG.GROUND_Y + 26, width, GAME_CONFIG.GROUND_Y + 26);
-      g.lineBetween(0, GAME_CONFIG.GROUND_Y + 52, width, GAME_CONFIG.GROUND_Y + 52);
 
-      // 6. Dibujar monedas y premios
+      // 6. Dibujar Pasarelas Superiores
+      for (const pl of this.upperPlatforms) {
+        wg.fillStyle(0x0f172a, 0.95);
+        wg.fillRoundedRect(pl.x, pl.y, pl.w, pl.h, 6);
+        wg.lineStyle(3, 0x34d399, 1);
+        wg.lineBetween(pl.x, pl.y, pl.x + pl.w, pl.y);
+
+        // Pilares de soporte translúcidos
+        wg.lineStyle(2, 0x34d399, 0.22);
+        for (let sx = pl.x + 30; sx < pl.x + pl.w - 20; sx += 110) {
+          wg.lineBetween(sx, pl.y + pl.h, sx, LANE_Y.STREET);
+        }
+      }
+
+      // 7. Dibujar Rampas Ascendentes y Descendentes
+      for (const r of this.ramps) {
+        if (r.kind === 'RAMP_UP') {
+          wg.fillStyle(0x34d399, 0.28);
+          wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x + r.w, r.fromY);
+          wg.lineStyle(4, 0x34d399, 1);
+          wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
+        } else if (r.kind === 'RAMP_DOWN') {
+          wg.fillStyle(0xff2a85, 0.28);
+          wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x, r.toY);
+          wg.lineStyle(4, 0xff2a85, 1);
+          wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
+        } else {
+          wg.fillStyle(0x38bdf8, 0.28);
+          wg.fillTriangle(r.x, r.fromY, r.x + r.w, r.toY, r.x + r.w, r.fromY);
+          wg.lineStyle(4, 0x38bdf8, 1);
+          wg.lineBetween(r.x, r.fromY, r.x + r.w, r.toY);
+        }
+      }
+
+      // 8. Monedas y premios
       for (const item of this.collectibles) {
         const pulse = Math.sin(this.animTime * 6 + item.x * 0.03) * 2.5;
         if (item.kind === 'COIN') {
@@ -1548,7 +1837,6 @@
           eg.lineStyle(2, 0xffffff, 0.9);
           eg.strokeCircle(item.x, item.y, item.radius - 4);
         } else if (item.kind === 'DOUBLE_SCORE') {
-          // Rombo / Cristal X2
           const r = item.radius + pulse * 0.6;
           eg.fillStyle(0xe879f9, 1);
           eg.fillTriangle(item.x, item.y - r, item.x + r, item.y, item.x, item.y + r);
@@ -1565,7 +1853,7 @@
         }
       }
 
-      // 7. Dibujar obstáculos con distintas formas y colores
+      // 9. Obstáculos
       for (const obs of this.obstacles) {
         if (obs.kind === 'BARRIER') {
           eg.fillStyle(obs.color, 1);
@@ -1576,12 +1864,10 @@
         } else if (obs.kind === 'HIGH_DRONE') {
           eg.fillStyle(obs.color, 1);
           eg.fillRoundedRect(obs.x + 6, obs.y + 6, obs.w - 12, obs.h - 8, 10);
-          // Hélices animadas arriba
           const rotorW = 14 + Math.sin(this.animTime * 28) * 6;
           eg.fillStyle(0x38bdf8, 1);
           eg.fillRect(obs.x + 14 - rotorW / 2, obs.y, rotorW, 4);
           eg.fillRect(obs.x + obs.w - 14 - rotorW / 2, obs.y, rotorW, 4);
-          // Ojo visor
           eg.fillStyle(0xfef08a, 1);
           eg.fillCircle(obs.x + 18, obs.y + 19, 5);
         } else if (obs.kind === 'SPIKE_TRIO') {
@@ -1599,7 +1885,6 @@
           const r = obs.w / 2;
           eg.fillStyle(obs.color, 1);
           eg.fillCircle(cx, cy, r - 4);
-          // Dientes giratorios
           eg.fillStyle(obs.accent, 1);
           for (let t = 0; t < 6; t++) {
             const ang = this.animTime * 9 + (t * Math.PI) / 3;
@@ -1607,16 +1892,6 @@
           }
           eg.fillStyle(0x090d16, 1);
           eg.fillCircle(cx, cy, 8);
-        } else if (obs.kind === 'LASER_GATE') {
-          // Emisor superior e inferior + haz láser pulsante
-          eg.fillStyle(0x334155, 1);
-          eg.fillRoundedRect(obs.x, obs.y, obs.w, 14, 4);
-          eg.fillRoundedRect(obs.x, obs.y + obs.h - 14, obs.w, 14, 4);
-          const beamAlpha = 0.65 + 0.35 * Math.sin(this.animTime * 18);
-          eg.fillStyle(obs.color, beamAlpha);
-          eg.fillRect(obs.x + 8, obs.y + 12, obs.w - 16, obs.h - 24);
-          eg.fillStyle(0xffffff, 0.85);
-          eg.fillRect(obs.x + 13, obs.y + 12, 6, obs.h - 24);
         } else {
           eg.fillStyle(obs.color, 1);
           eg.fillRoundedRect(obs.x, obs.y, obs.w, obs.h, 6);
@@ -1625,18 +1900,19 @@
         }
       }
 
-      // 8. Dibujar jugador (con parpadeo si acaba de usar escudo)
+      // 10. Jugador
       const p = this.player;
+      const floorY = this.getCurrentFloorY();
       const showPlayer =
         this.invulnFlashTimer <= 0 || Math.floor(this.invulnFlashTimer * 18) % 2 === 0;
 
       if (showPlayer) {
-        const bodyColor = this.doubleScoreTimer > 0 ? 0xe879f9 : 0x00e5ff;
+        const bodyColor = this.doubleScoreTimer > 0 ? 0xe879f9 : theme.accent;
         if (p.state === 'SLIDING') {
           eg.fillStyle(bodyColor, 1);
-          eg.fillRoundedRect(p.x, GAME_CONFIG.GROUND_Y - 32, 54, 32, 8);
+          eg.fillRoundedRect(p.x, floorY - 32, 54, 32, 8);
           eg.fillStyle(0xfbbf24, 1);
-          eg.fillRect(p.x + 36, GAME_CONFIG.GROUND_Y - 24, 14, 7);
+          eg.fillRect(p.x + 36, floorY - 24, 14, 7);
         } else {
           eg.fillStyle(bodyColor, 1);
           eg.fillRoundedRect(p.x, p.y, 46, 64, 10);
@@ -1646,24 +1922,29 @@
           eg.fillRect(p.x + 26, p.y + 14, 14, 8);
         }
 
-        // Aura de escudo activo
         if (this.hasShield) {
           eg.lineStyle(3, 0x22c55e, 0.85);
           if (p.state === 'SLIDING') {
-            eg.strokeRoundedRect(p.x - 5, GAME_CONFIG.GROUND_Y - 37, 64, 40, 12);
+            eg.strokeRoundedRect(p.x - 5, floorY - 37, 64, 40, 12);
           } else {
             eg.strokeRoundedRect(p.x - 6, p.y - 6, 58, 76, 14);
           }
         }
       }
 
-      // 9. Dibujar partículas de chispas/monedas
+      // 11. Partículas
       for (const pt of this.particles) {
         eg.fillStyle(pt.color, Math.max(0, pt.life / pt.maxLife));
         eg.fillCircle(pt.x, pt.y, pt.size);
       }
 
-      // 10. Hitboxes de depuración (Tecla H)
+      // 12. Destello al subir de nivel
+      if (this.levelFlashAlpha > 0) {
+        eg.fillStyle(0xffffff, this.levelFlashAlpha * 0.35);
+        eg.fillRect(0, 0, width, height);
+      }
+
+      // 13. Hitboxes de depuración (Tecla H)
       if (this.debugHitboxes) {
         dg.lineStyle(2, 0x22c55e, 1);
         dg.strokeRectShape(p.hitbox);
@@ -1680,14 +1961,14 @@
       }
     }
 
-    drawSkylineLayer(g, buildings, drawNeonEdges) {
+    drawSkylineLayer(g, buildings, bodyColor, windowColor, drawNeonEdges) {
       for (const b of buildings) {
-        const topY = GAME_CONFIG.GROUND_Y - b.h;
-        g.fillStyle(b.bodyColor, 0.92);
+        const topY = LANE_Y.STREET - b.h;
+        g.fillStyle(bodyColor, 0.92);
         g.fillRect(b.x, topY, b.w, b.h);
 
         if (drawNeonEdges) {
-          g.lineStyle(1, b.windowColor, 0.35);
+          g.lineStyle(1, windowColor, 0.35);
           g.strokeRect(b.x, topY, b.w, b.h);
           if (b.hasAntenna) {
             g.lineBetween(b.x + b.w / 2, topY, b.x + b.w / 2, topY - 22);
@@ -1696,8 +1977,7 @@
           }
         }
 
-        // Ventanas iluminadas
-        g.fillStyle(b.windowColor, drawNeonEdges ? 0.3 : 0.16);
+        g.fillStyle(windowColor, drawNeonEdges ? 0.3 : 0.16);
         for (let r = 0; r < b.windowRows; r++) {
           for (let c = 0; c < b.windowCols; c++) {
             if ((r + c + Math.floor(b.w)) % 3 === 0) {
@@ -1712,7 +1992,6 @@
   // ==========================================================================
   // 6. CONEXIÓN DE BOTONES DE NAVEGACIÓN E INICIO DE PHASER 3
   // ==========================================================================
-
   function setupNavigationButtons() {
     if (DOM.soundToggleBtn) {
       DOM.soundToggleBtn.addEventListener('click', toggleSoundState);
@@ -1756,11 +2035,10 @@
   function showEngineErrorFallback(reason) {
     updateHudDisplays('ERROR');
     if (DOM.phaserContainer) {
-      DOM.phaserContainer.innerHTML =
-        `<div style="padding:24px;text-align:center;color:#f8fafc;">` +
-        `<h2 style="color:#ff2a85;margin-bottom:8px;">No se pudo cargar el motor Phaser 3</h2>` +
-        `<p style="color:#cbd5e1;font-size:15px;">${reason}</p>` +
-        `</div>`;
+      const box = document.createElement('div');
+      box.className = 'toast-banner visible';
+      box.textContent = `No se pudo cargar el motor Phaser 3: ${reason}`;
+      DOM.phaserContainer.appendChild(box);
     }
   }
 
@@ -1769,7 +2047,12 @@
     const savedSound = safeStorageGet(STORAGE_KEYS.SOUND, '1');
     AppState.soundEnabled = savedSound !== '0';
     if (DOM.soundToggleBtn) {
-      DOM.soundToggleBtn.textContent = AppState.soundEnabled ? '🔊 Sonido: ON' : '🔇 Sonido: OFF';
+      const label = DOM.soundToggleBtn.querySelector('.btn-label');
+      if (label) {
+        label.textContent = AppState.soundEnabled ? 'Sonido: ON' : 'Sonido: OFF';
+      } else {
+        DOM.soundToggleBtn.textContent = AppState.soundEnabled ? '🔊 Sonido: ON' : '🔇 Sonido: OFF';
+      }
     }
 
     updateHudDisplays('MENÚ');
@@ -1783,9 +2066,7 @@
     setupNavigationButtons();
 
     if (typeof window.Phaser === 'undefined') {
-      showEngineErrorFallback(
-        'Verifica tu conexión a internet para descargar Phaser 3 desde el CDN y recarga la página.'
-      );
+      showEngineErrorFallback('Verifica tu conexión a internet para cargar Phaser 3 y recarga la página.');
       return;
     }
 
