@@ -305,7 +305,7 @@ body {
 .game-stage-wrapper {
   position: relative;
   width: 100%;
-  max-width: 1180px;
+  max-width: 1280px;
   border-radius: 14px;
   overflow: hidden;
   border: 2px solid var(--border-color);
@@ -317,7 +317,7 @@ body {
   position: relative;
   width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 14 / 9;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -331,7 +331,7 @@ body {
   width: 100% !important;
   height: 100% !important;
   display: block;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 14 / 9;
   object-fit: contain;
 }
 
@@ -398,7 +398,7 @@ body {
 .touch-action-bar {
   display: none;
   width: 100%;
-  max-width: 1180px;
+  max-width: 1280px;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 12px;
@@ -491,7 +491,7 @@ body {
 
   .phaser-container {
     height: auto;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 14 / 9;
   }
 
   .toast-banner {
@@ -518,7 +518,7 @@ body {
 
   .game-stage-wrapper,
   .touch-action-bar {
-    width: min(100%, calc((100dvh - 170px) * 16 / 9));
+    width: min(100%, calc((100dvh - 170px) * 14 / 9));
   }
 
   .site-header .brand-kicker,
@@ -536,7 +536,7 @@ body {
 
   .phaser-container {
     height: auto;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 14 / 9;
   }
 
   .touch-action-bar {
@@ -559,7 +559,7 @@ body {
 
   .phaser-container {
     height: auto;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 14 / 9;
   }
 
   .virtual-action-btn {
