@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Runner: Rampas & Niveles</title>
+    <link rel="stylesheet" href="styles/style.css">
+</head>
+<body>
+    <div class="game-container">
+        <header class="hud">
+            <div class="hud-item">
+                <span class="label">ELEVACIÓN:</span>
+                <span id="elevation-display" class="value level-0">Nivel 0 (Principal)</span>
+            </div>
+            <div class="hud-item">
+                <span class="label">DISTANCIA:</span>
+                <span id="score-display" class="value">0 m</span>
+            </div>
+            <div class="hud-item">
+                <button id="restart-btn" class="btn">Reiniciar</button>
+            </div>
+        </header>
+
+        <canvas id="gameCanvas" width="900" height="450"></canvas>
+
+        <footer class="controls-info">
+            <p><strong>Controles:</strong> [Espacio] o [Flecha Arriba] para Saltar | Sube o baja por las rampas (Rango permitido: -2 a +2 respecto al Nivel Principal)</p>
+        </footer>
+    </div>
+
+    <script src="js/index.js"></script>
+</body>
+</html>
