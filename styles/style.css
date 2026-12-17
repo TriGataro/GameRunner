@@ -558,6 +558,12 @@ body {
     display: none;
   }
 
+  .game-nav-buttons .ui-btn {
+    min-width: 64px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
   .phaser-container {
     height: auto;
     aspect-ratio: 14 / 9;
@@ -580,6 +586,13 @@ body {
 
   #vBtnJump {
     grid-area: jump;
+  }
+}
+
+@media (max-width: 480px) and (orientation: portrait) {
+  .game-stage-wrapper {
+    width: calc(100% + 16px);
+    max-width: none;
   }
 }
 

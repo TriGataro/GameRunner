@@ -23,8 +23,8 @@ window.NeonRunnerCreateScenes = function (dependencies) {
       const { width, height } = this.scale;
       updateHudDisplays('MENÚ');
       const displayScale = (DOM.phaserContainer.clientWidth || width) / width;
-      const menuCopyFontSize = Phaser.Math.Clamp(Math.round(15 / displayScale), 18, 44);
-      const menuSubtitleFontSize = Phaser.Math.Clamp(Math.round(13 / displayScale), 20, 38);
+      const menuCopyFontSize = Phaser.Math.Clamp(Math.round(16 / displayScale), 18, 50);
+      const menuSubtitleFontSize = Phaser.Math.Clamp(Math.round(16 / displayScale), 20, 48);
 
       const g = this.add.graphics();
       g.fillGradientStyle(
@@ -72,7 +72,7 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         .setOrigin(0.5);
 
       this.add
-        .text(width / 2, 174, 'PLATAFORMAS FLOTANTES · TRAMPOLINES · RETROWAVE', {
+        .text(width / 2, 174, 'SALTA · TRAMPOLINES · RETROWAVE', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: `${menuSubtitleFontSize}px`,
           fontStyle: 'bold',
@@ -90,27 +90,31 @@ window.NeonRunnerCreateScenes = function (dependencies) {
         .text(
           width / 2,
           311,
-          '▲ SALTA o usa TRAMPOLINES para subir a plataformas flotantes · ▼ DESLÍZATE\n' +
-          `Empiezas con ${GAME_CONFIG.STARTING_LIVES} vidas · Gana 1 vida cada 100 monedas\n` +
-          'Esquiva drones, láseres y robots enemigos en ambos niveles',
+          '▲ SALTA · TRAMPOLINES para subir\n' +
+          '▼ DESLÍZATE para esquivar obstáculos\n' +
+          `Recoge monedas y gana vidas (empiezas con ${GAME_CONFIG.STARTING_LIVES})`,
           {
             fontFamily: 'system-ui, -apple-system, sans-serif',
             fontSize: `${menuCopyFontSize}px`,
             color: '#f8fafc',
             align: 'center',
-            lineSpacing: 6
+            lineSpacing: 8,
+            wordWrap: { width: 840 }
           }
         )
         .setOrigin(0.5);
 
+      const startButtonWidth = Math.min(width * 0.82, Math.max(300, 240 / displayScale));
+      const startButtonHeight = Math.min(180, Math.max(68, 50 / displayScale));
+      const startButtonY = 434 + startButtonHeight / 2;
       const startBtn = this.add
-        .rectangle(width / 2, 468, 300, 68, 0x00f5ff)
+        .rectangle(width / 2, startButtonY, startButtonWidth, startButtonHeight, 0x00f5ff)
         .setInteractive({ useHandCursor: true });
 
       const startLabel = this.add
-        .text(width / 2, 468, 'INICIAR CARRERA', {
+        .text(width / 2, startButtonY, 'INICIAR CARRERA', {
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: '24px',
+          fontSize: `${Phaser.Math.Clamp(Math.round(18 / displayScale), 24, 58)}px`,
           fontStyle: 'bold',
           color: '#090218'
         })
